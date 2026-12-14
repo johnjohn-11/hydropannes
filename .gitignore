@@ -4,3 +4,5 @@ __pycache__/
 .pytest_cache/
 # Change log written by a user automation from the hydropannes_data_changed event
 hydropannes_changes.jsonl
+
+.claude/settings.local.json
