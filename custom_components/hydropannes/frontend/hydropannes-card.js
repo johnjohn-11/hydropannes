@@ -12,6 +12,7 @@ const TEXT = {
     end: "Fin",
     end_estimated: "Rétablissement prévu",
     between: (a, b) => `entre ${a} et ${b}`,
+    around: (day, time) => `${day} vers ${time}`,
     restoration: "Rétablissement",
     cause: "Cause",
     customers: "Adresses touchées",
@@ -40,6 +41,7 @@ const TEXT = {
     end: "End",
     end_estimated: "Expected restoration",
     between: (a, b) => `between ${a} and ${b}`,
+    around: (day, time) => `${day} around ${time}`,
     restoration: "Restoration",
     cause: "Cause",
     customers: "Affected addresses",
@@ -191,6 +193,12 @@ class HydroPannesCard extends HTMLElement {
     }).format(date);
   }
 
+  _day(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return undefined;
+    return new Intl.DateTimeFormat(this._locale(), { day: "numeric", month: "short" }).format(date);
+  }
+
   _time(value) {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return undefined;
@@ -310,16 +318,19 @@ class HydroPannesCard extends HTMLElement {
 
     const end = this._known(this._state(entities, "date_fin"));
     if (end) {
-      const earliest = end.attributes.fin_estimee_min;
       const estimated = end.attributes.icon === "mdi:clock-alert";
+      const earliest = end.attributes.fin_estimee_min;
       const value = earliest
         ? text.between(this._dateTime(earliest), this._time(end.state))
-        : this._dateTime(end.state);
+        : estimated
+          ? text.around(this._day(end.state), this._time(end.state))
+          : this._dateTime(end.state);
       add(estimated ? text.end_estimated : text.end, value);
     }
 
+    // "prevu" only repeats the label of the row above.
     const restoration = this._known(this._state(entities, "retablissement"));
-    if (restoration) {
+    if (restoration && restoration.state !== "prevu") {
       add(text.restoration, this._format(restoration), restoration.attributes.description);
     }
 
@@ -328,7 +339,7 @@ class HydroPannesCard extends HTMLElement {
 
     const customers = this._known(this._state(entities, "adresses_touchees"));
     if (customers && Number(customers.state) > 0) {
-      add(text.customers, customers.attributes.arrondi || customers.state);
+      add(text.customers, customers.state);
     }
 
     const duration = this._known(this._state(entities, "duree"));
