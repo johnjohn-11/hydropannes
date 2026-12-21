@@ -253,7 +253,9 @@ def test_planned_sensor_lists_the_others_nearest_first() -> None:
     nearest = _planned(24, dureePrevu=270)
     long_one = _planned(48, dureePrevu=480)
     cancelled = _planned(12, etat="A")
-    payload = make_payload(etat="A", interruptions=[later, nearest, long_one, cancelled])
+    payload = make_payload(
+        etat="A", interruptions=[later, nearest, long_one, cancelled], grapActif=True
+    )
     attrs = build(HydroPannesInterventionPlanifieeBinarySensor, payload).extra_state_attributes
     assert attrs["dureePrevu"] == 270  # the nearest non-cancelled one
     suivantes = attrs["interruptions_suivantes"]
@@ -394,11 +396,22 @@ def test_postponed_planned_has_no_fallback_slot() -> None:
 def test_long_planned_ends_within_five_hours() -> None:
     intr = _planned(24, dureePrevu=480)
     attrs = build(
-        HydroPannesInterventionPlanifieeBinarySensor, make_payload(etat="A", interruptions=[intr])
+        HydroPannesInterventionPlanifieeBinarySensor,
+        make_payload(etat="A", interruptions=[intr], grapActif=True),
     ).extra_state_attributes
     fin = dt_util.as_local(dt_util.parse_datetime(intr["dateFin"]))
     assert attrs["fin_au_plus_tard"] == (fin + timedelta(hours=5)).isoformat()
     assert attrs["reprise_graduelle_possible"] is True
+
+
+def test_long_planned_without_grap_actif_has_no_window() -> None:
+    intr = _planned(24, dureePrevu=480)
+    attrs = build(
+        HydroPannesInterventionPlanifieeBinarySensor,
+        make_payload(etat="A", interruptions=[intr], grapActif=False),
+    ).extra_state_attributes
+    assert "fin_au_plus_tard" not in attrs
+    assert "reprise_graduelle_possible" not in attrs
 
 
 def test_fin_estimee_min_exposed_for_a_range() -> None:
