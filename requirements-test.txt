@@ -3,6 +3,11 @@
 # It brings pytest, pytest-asyncio, and the HA test helpers transitively.
 pytest-homeassistant-custom-component==0.13.375
 
+# Home Assistant pins habluetooth only in its own package constraints, which pip ignores.
+# habluetooth 10 drops util.recover_adapter, which the HA test fixtures patch, so every test errors at setup.
+# 9.0.0 is the last version CI passed with. Check the pin again when bumping pytest-homeassistant-custom-component.
+habluetooth==9.0.0
+
 # Same version as the ruff-pre-commit hook in .pre-commit-config.yaml. CI installs ruff from this line.
 ruff==0.17.6
 
