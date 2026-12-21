@@ -134,7 +134,7 @@ class HydroPannesInterventionPlanifieeBinarySensor(HydroPannesBinarySensorBase):
             "fin": _iso(intr.effective_end),
             "duree_prevue": intr.planned_duration_minutes,
         }
-        # For a long planned interruption the site warns about a gradual restoration and shows the end as a window.
+        # For a long planned interruption, when the payload's grapActif is true, the site warns about a gradual restoration and shows the end as a window.
         if intr.may_restore_gradually:
             item["reprise_graduelle_possible"] = True
             if intr.latest_end:
