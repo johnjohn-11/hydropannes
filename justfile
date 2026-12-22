@@ -31,7 +31,6 @@ type-check:
 # Validate JSON files
 validate:
     python -m json.tool custom_components/hydropannes/manifest.json > /dev/null
-    python -m json.tool custom_components/hydropannes/strings.json > /dev/null
     python -m json.tool custom_components/hydropannes/translations/en.json > /dev/null
     python -m json.tool custom_components/hydropannes/translations/fr.json > /dev/null
     @echo "✅ JSON files are valid"

@@ -95,7 +95,6 @@ jobs:
         run: |
           for f in \
             custom_components/hydropannes/manifest.json \
-            custom_components/hydropannes/strings.json \
             custom_components/hydropannes/icons.json \
             custom_components/hydropannes/translations/en.json \
             custom_components/hydropannes/translations/fr.json \
@@ -130,7 +129,6 @@ jobs:
             "custom_components/hydropannes/diagnostics.py"
             "custom_components/hydropannes/entity.py"
             "custom_components/hydropannes/frontend/hydropannes-card.js"
-            "custom_components/hydropannes/strings.json"
             "custom_components/hydropannes/icons.json"
             "custom_components/hydropannes/translations/en.json"
             "custom_components/hydropannes/translations/fr.json"
@@ -144,7 +142,7 @@ jobs:
             fi
           done
 
-      - name: Check translations are in sync with strings.json
+      - name: Check fr.json has the same keys as en.json
         run: |
           python3 - << 'EOF'
           import json
@@ -158,22 +156,17 @@ jobs:
                       out |= keys(v, prefix + k + ".")
               return out
 
-          base = keys(json.load(open("custom_components/hydropannes/strings.json")))
-          ok = True
-          for lang in ("en", "fr"):
-              path = f"custom_components/hydropannes/translations/{lang}.json"
-              trans = keys(json.load(open(path)))
-              missing = base - trans
-              extra = trans - base
-              if missing or extra:
-                  ok = False
-                  if missing:
-                      print(f"❌ {lang}.json — clés manquantes: {sorted(missing)}")
-                  if extra:
-                      print(f"❌ {lang}.json — clés en trop: {sorted(extra)}")
-              else:
-                  print(f"✅ {lang}.json est synchronisé avec strings.json")
-          sys.exit(0 if ok else 1)
+          base = keys(json.load(open("custom_components/hydropannes/translations/en.json")))
+          trans = keys(json.load(open("custom_components/hydropannes/translations/fr.json")))
+          missing = base - trans
+          extra = trans - base
+          if missing:
+              print(f"❌ fr.json — clés manquantes: {sorted(missing)}")
+          if extra:
+              print(f"❌ fr.json — clés en trop: {sorted(extra)}")
+          if missing or extra:
+              sys.exit(1)
+          print("✅ fr.json a les mêmes clés que en.json")
           EOF
 
   hassfest:

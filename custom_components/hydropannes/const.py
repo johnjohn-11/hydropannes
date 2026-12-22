@@ -1,6 +1,6 @@
 """Constants for the Hydro-Pannes integration.
 
-Enumerated sensors expose language-neutral slugs as their state, following the Home Assistant ``SensorDeviceClass.ENUM`` convention. The code-to-slug maps live here; the human-readable labels live in ``strings.json`` under ``entity.sensor.<translation_key>.state`` and are translated per language.
+Enumerated sensors expose language-neutral slugs as their state, following the Home Assistant ``SensorDeviceClass.ENUM`` convention. The code-to-slug maps live here; the human-readable labels live in ``translations/<language>.json`` under ``entity.sensor.<translation_key>.state`` and are translated per language.
 """
 
 from .api import Cause, InterventionStep, RestorationStep, ServiceStatus, UrgencyLevel
