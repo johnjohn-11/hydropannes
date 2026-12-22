@@ -22,11 +22,13 @@ Home Assistant integration that tracks Hydro-Québec service for one or more con
 
 ## Installation
 
-### HACS (recommended)
+### Marketplace (recommended)
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=johnjohn-11&repository=hydropannes&category=integration)
+[![Open in the Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=johnjohn-11&repository=hydropannes&category=integration)
 
-Or in HACS: the 3 dots at the top right → **Custom repositories**, add `https://github.com/johnjohn-11/hydropannes` with the **Integration** category, install "Hydro-Pannes", then restart Home Assistant.
+Or in the Marketplace, built into Home Assistant since 2026.11: the **Add from link** tab, enter `https://github.com/johnjohn-11/hydropannes` as the **GitHub link** with the **Integration** type, install "Hydro-Pannes", then restart Home Assistant. Adding a repository needs a connected GitHub account.
+
+With Home Assistant 2026.9 or 2026.10 and HACS: the 3 dots at the top right → **Custom repositories**, add the same address with the **Integration** category.
 
 ### Manual installation
 
@@ -65,7 +67,7 @@ Entity IDs follow the location name and the entity names in your Home Assistant 
 | Last update | Last data update *(disabled by default)* |
 | Consumption location | Consumption location number, to tell locations apart in the logs *(diagnostic, disabled by default)* |
 | Service status (binary sensor) | `on` during an outage or a planned interruption under way |
-| Planned intervention (binary sensor) | `on` when a planned interruption is upcoming or under way. Its attributes give `debut`, `fin`, `duree_prevue`, the fallback slot `report_debut` / `report_fin` shown as "In case of postponement", and `interruptions_suivantes` |
+| Planned intervention (binary sensor) | `on` when a planned interruption is upcoming or under way. Its attributes give `debut`, `fin`, `duree_prevue`, the fallback slot `report_debut` / `report_fin` shown as "In case of postponement", and `interruptions_suivantes`. For an interruption of 8 hours or more, when Hydro-Québec announces a gradual restoration, `reprise_graduelle_possible` is `true` and `fin_au_plus_tard` gives the end up to 5 hours later, as on the site |
 | Planned interruptions (calendar) | Planned interruptions that are not cancelled, shown in the Calendar panel |
 
 The `description` and `arrondi` attribute texts follow the Home Assistant language (French or English).
@@ -281,7 +283,7 @@ Fired whenever a location's data changes, with `entry_id`, `lieu_consommation`, 
 
 1. **Settings** → **Devices & services** → "Hydro-Pannes".
 2. For each location: the 3 dots → **Delete**.
-3. With HACS: uninstall "Hydro-Pannes" in HACS. Without HACS: delete the `config/custom_components/hydropannes` folder.
+3. With the Marketplace or HACS: uninstall "Hydro-Pannes" there. Otherwise: delete the `config/custom_components/hydropannes` folder.
 4. Restart Home Assistant.
 
 ## Troubleshooting

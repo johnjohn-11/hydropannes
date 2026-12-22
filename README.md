@@ -22,11 +22,13 @@ Intégration Home Assistant qui suit l'état du service d'Hydro-Québec pour un 
 
 ## Installation
 
-### HACS (recommandé)
+### Marketplace (recommandé)
 
-[![Ouvrir dans HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=johnjohn-11&repository=hydropannes&category=integration)
+[![Ouvrir dans le Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=johnjohn-11&repository=hydropannes&category=integration)
 
-Ou dans HACS : les 3 points en haut à droite → **Dépôts personnalisés**, ajouter `https://github.com/johnjohn-11/hydropannes` avec la catégorie **Intégration**, installer « Hydro-Pannes », puis redémarrer Home Assistant.
+Ou dans le Marketplace, intégré à Home Assistant depuis 2026.11 : l'onglet **Ajouter grâce à un lien**, entrer `https://github.com/johnjohn-11/hydropannes` comme **Lien GitHub** avec le type **Intégration**, installer « Hydro-Pannes », puis redémarrer Home Assistant. L'ajout d'un dépôt demande de connecter un compte GitHub.
+
+Avec Home Assistant 2026.9 ou 2026.10 et HACS : les 3 points en haut à droite → **Dépôts personnalisés**, ajouter la même adresse avec la catégorie **Intégration**.
 
 ### Installation manuelle
 
@@ -65,7 +67,7 @@ Dans les exemples, `maison` est le nom donné au lieu.
 | `sensor.maison_derniere_maj` | Dernière mise à jour des données *(désactivé par défaut)* |
 | `sensor.maison_lieu_consommation` | Numéro de lieu de consommation, pour distinguer les lieux dans les journaux *(diagnostic, désactivé par défaut)* |
 | `binary_sensor.maison_etat_du_service` | `on` pendant une panne ou une interruption planifiée en cours |
-| `binary_sensor.maison_intervention_planifiee` | `on` quand une interruption planifiée est à venir ou en cours. Ses attributs donnent `debut`, `fin`, `duree_prevue`, le créneau `report_debut` / `report_fin` affiché « En cas de report » et `interruptions_suivantes` |
+| `binary_sensor.maison_intervention_planifiee` | `on` quand une interruption planifiée est à venir ou en cours. Ses attributs donnent `debut`, `fin`, `duree_prevue`, le créneau `report_debut` / `report_fin` affiché « En cas de report » et `interruptions_suivantes`. Pour une interruption de 8 h ou plus, quand Hydro-Québec annonce un rétablissement graduel, `reprise_graduelle_possible` vaut `true` et `fin_au_plus_tard` donne la fin jusqu'à 5 h plus tard, comme sur le site |
 | `calendar.maison_interruptions_planifiees` | Les interruptions planifiées non annulées, visibles dans le panneau Calendrier |
 
 Les textes des attributs `description` et `arrondi` suivent la langue de Home Assistant (français ou anglais).
@@ -281,7 +283,7 @@ content: >
 
 1. **Paramètres** → **Appareils et services** → « Hydro-Pannes ».
 2. Pour chaque lieu : les 3 points → **Supprimer**.
-3. Avec HACS : désinstaller « Hydro-Pannes » dans HACS. Sans HACS : supprimer le dossier `config/custom_components/hydropannes`.
+3. Avec le Marketplace ou HACS : y désinstaller « Hydro-Pannes ». Sinon : supprimer le dossier `config/custom_components/hydropannes`.
 4. Redémarrer Home Assistant.
 
 ## Dépannage
