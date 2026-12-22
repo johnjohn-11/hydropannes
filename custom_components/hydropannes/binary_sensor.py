@@ -13,8 +13,8 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.components.binary_sensor.const import BinarySensorDeviceClass
 from homeassistant.util import dt as dt_util
-from pyhydropannes import parse_datetime
 
+from .api import parse_datetime
 from .entity import HydroPannesEntity
 
 if TYPE_CHECKING:
@@ -22,8 +22,8 @@ if TYPE_CHECKING:
 
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-    from pyhydropannes import Interruption
 
+    from .api import Interruption
     from .coordinator import HydroPannesConfigEntry
 
 PARALLEL_UPDATES = 0

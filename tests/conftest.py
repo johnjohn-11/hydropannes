@@ -9,8 +9,9 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.util import dt as dt_util
-from pyhydropannes import LocationState
 import pytest
+
+from custom_components.hydropannes.api import LocationState
 
 
 class FakeCoordinator:

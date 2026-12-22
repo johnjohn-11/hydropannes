@@ -9,7 +9,6 @@
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/johnjohn-11/hydropannes/issues",
-  "loggers": ["pyhydropannes"],
-  "requirements": ["pyhydropannes==0.3.0"],
+  "requirements": [],
   "version": "1.7.1"
 }

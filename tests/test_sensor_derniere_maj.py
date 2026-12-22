@@ -8,8 +8,8 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.util import dt as dt_util
-from pyhydropannes import parse_datetime
 
+from custom_components.hydropannes.api import parse_datetime
 from custom_components.hydropannes.sensor import HydroPannesDerniereMAJSensor
 
 from .conftest import FakeCoordinator, hours_from_now, make_interruption, make_payload

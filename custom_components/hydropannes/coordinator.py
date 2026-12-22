@@ -25,7 +25,8 @@ from homeassistant.helpers.update_coordinator import (
     UpdateFailed,
 )
 from homeassistant.util import dt as dt_util
-from pyhydropannes import (
+
+from .api import (
     HydroPannesClient,
     HydroPannesConnectionError,
     HydroPannesError,
@@ -39,7 +40,6 @@ from pyhydropannes import (
     unknown_interruption_fields,
     unknown_root_fields,
 )
-
 from .const import (
     CONF_LIEU_CONSO,
     DOMAIN,

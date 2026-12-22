@@ -20,7 +20,8 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 import probatio
-from pyhydropannes import (
+
+from .api import (
     HydroPannesAmbiguousAddressError,
     HydroPannesClient,
     HydroPannesError,
@@ -31,7 +32,6 @@ from pyhydropannes import (
     normalize_postal_code,
     validate_location_id,
 )
-
 from .const import (
     CONF_APPARTEMENT,
     CONF_CODE_POSTAL,
