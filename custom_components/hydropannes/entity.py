@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from pyhydropannes import LocationState
 
+from .api import LocationState
 from .const import ATTRIBUTION, DOMAIN
 from .coordinator import HydroPannesDataUpdateCoordinator
 

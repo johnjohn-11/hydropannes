@@ -12,8 +12,8 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import EntityCategory, UnitOfTime
 from homeassistant.util import dt as dt_util
-from pyhydropannes import EndKind
 
+from .api import EndKind
 from .const import (
     CAUSE_DESCRIPTIONS,
     CAUSE_DESCRIPTIONS_EN,

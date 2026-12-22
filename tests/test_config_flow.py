@@ -11,11 +11,11 @@ from unittest.mock import patch
 
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
-from pyhydropannes import Location
-from pyhydropannes.const import API_URL, SEARCH_URL
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.hydropannes.api import Location
+from custom_components.hydropannes.api.const import API_URL, SEARCH_URL
 from custom_components.hydropannes.config_flow import (
     AmbiguousAddress,
     CannotConnect,

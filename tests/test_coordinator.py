@@ -12,10 +12,10 @@ from unittest.mock import MagicMock, patch
 
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import UpdateFailed
-from pyhydropannes.const import API_URL
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
 
+from custom_components.hydropannes.api.const import API_URL
 from custom_components.hydropannes.const import (
     CONF_LIEU_CONSO,
     CONF_NOM_LIEU,
@@ -147,7 +147,7 @@ async def test_persistent_server_error_raises_and_records(
     coordinator = _coordinator(hass)
 
     with (
-        patch("pyhydropannes.client.asyncio.sleep"),
+        patch("custom_components.hydropannes.api.client.asyncio.sleep"),
         pytest.raises(UpdateFailed),
     ):
         await coordinator._async_update_data()
@@ -166,7 +166,7 @@ async def test_persistent_timeout_is_retried_then_fails(
     coordinator = _coordinator(hass)
 
     with (
-        patch("pyhydropannes.client.asyncio.sleep"),
+        patch("custom_components.hydropannes.api.client.asyncio.sleep"),
         pytest.raises(UpdateFailed),
     ):
         await coordinator._async_update_data()
@@ -182,7 +182,7 @@ async def test_transient_server_error_recovers_on_retry(hass: HomeAssistant) -> 
     session.get.side_effect = lambda _url, **_kwargs: next(responses)
 
     with (
-        patch("pyhydropannes.client.asyncio.sleep"),
+        patch("custom_components.hydropannes.api.client.asyncio.sleep"),
         patch(
             "custom_components.hydropannes.coordinator.async_get_clientsession",
             return_value=session,
@@ -355,7 +355,7 @@ async def test_failure_carries_a_translation_key(
     coordinator = _coordinator(hass)
 
     with (
-        patch("pyhydropannes.client.asyncio.sleep"),
+        patch("custom_components.hydropannes.api.client.asyncio.sleep"),
         pytest.raises(UpdateFailed) as err,
     ):
         await coordinator._async_update_data()

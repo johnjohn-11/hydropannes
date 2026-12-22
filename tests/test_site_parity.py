@@ -6,9 +6,9 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.util import dt as dt_util
-from pyhydropannes import parse_datetime, round_up_quarter
 import pytest
 
+from custom_components.hydropannes.api import parse_datetime, round_up_quarter
 from custom_components.hydropannes.binary_sensor import (
     HydroPannesEtatServiceBinarySensor,
     HydroPannesInterventionPlanifieeBinarySensor,

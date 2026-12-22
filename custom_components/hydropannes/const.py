@@ -3,7 +3,7 @@
 Enumerated sensors expose language-neutral slugs as their state, following the Home Assistant ``SensorDeviceClass.ENUM`` convention. The code-to-slug maps live here; the human-readable labels live in ``strings.json`` under ``entity.sensor.<translation_key>.state`` and are translated per language.
 """
 
-from pyhydropannes import Cause, InterventionStep, RestorationStep, ServiceStatus, UrgencyLevel
+from .api import Cause, InterventionStep, RestorationStep, ServiceStatus, UrgencyLevel
 
 DOMAIN = "hydropannes"
 
@@ -38,7 +38,7 @@ INFO_PANNES_OPTIONS = [
     "interruption_planifiee_reportee",
 ]
 
-# What pyhydropannes reads from the payload → the state.
+# What the api package reads from the payload → the state.
 INFO_PANNES_SLUGS = {
     ServiceStatus.NO_OUTAGE: "aucune_panne",
     ServiceStatus.OUTAGE: "panne_en_cours",
@@ -285,7 +285,7 @@ RETABLISSEMENT_DESCRIPTIONS_MAJEUR_EN = {
 # sensor.*_info_pannes raison_annulation attribute
 # ---------------------------------------------------------------------------
 
-# pyhydropannes cancellation reason → the raison_annulation value the attribute has always carried.
+# api cancellation reason → the raison_annulation value the attribute has always carried.
 RAISON_ANNULATION = {
     "work_already_done": "travaux_deja_realises",
     "third_party_request": "demande_tiers",
