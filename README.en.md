@@ -187,11 +187,13 @@ triggers:
   - trigger: state
     entity_id: sensor.home_end_date
     not_from:
-      - unknown
       - unavailable
     not_to:
       - unknown
       - unavailable
+    # Let the outage sensor update before the condition is checked
+    for:
+      seconds: 1
 conditions:
   - condition: state
     entity_id: sensor.home_outage_info
@@ -204,7 +206,7 @@ actions:
     data:
       title: "🕐 New restoration time"
       message: >
-        {{ as_timestamp(trigger.from_state.state) | timestamp_custom('%H:%M') }}
+        {{ as_timestamp(trigger.from_state.state) | timestamp_custom('%H:%M') if trigger.from_state.state != 'unknown' else "Under assessment" }}
         → {{ as_timestamp(trigger.to_state.state) | timestamp_custom('%H:%M') }}
 ```
 
