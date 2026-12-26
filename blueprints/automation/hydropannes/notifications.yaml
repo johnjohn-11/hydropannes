@@ -92,12 +92,15 @@ triggers:
   - trigger: state
     id: maj
     entity_id: !input update_sensors
+    # An unknown end time that becomes known is notified, see the conditions.
     not_from:
-      - unknown
       - unavailable
     not_to:
       - unknown
       - unavailable
+    # The Info-pannes sensor is written after the detail sensors: without this wait, etat would still be the previous state.
+    for:
+      seconds: 1
 
 variables:
   outage_sensors: !input outage_sensors
@@ -218,6 +221,7 @@ conditions:
         {{ ((notify_outages and etat in en_cours and type_maj in ['statut', 'fin', 'adresses'])
             or (notify_planned and etat in planifiee and type_maj in ['debut', 'fin', 'adresses']))
            and trigger.from_state.state != trigger.to_state.state
+           and (type_maj == 'fin' or trigger.from_state.state != 'unknown')
            and (now() - states[principal].last_changed).total_seconds() > 60 }}
       {%- else -%}
         {{ (notify_outages and etat in en_cours + ['service_retabli'])

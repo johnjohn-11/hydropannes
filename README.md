@@ -187,11 +187,13 @@ triggers:
   - trigger: state
     entity_id: sensor.maison_date_fin
     not_from:
-      - unknown
       - unavailable
     not_to:
       - unknown
       - unavailable
+    # Laisse le capteur Info-pannes se mettre à jour avant la condition
+    for:
+      seconds: 1
 conditions:
   - condition: state
     entity_id: sensor.maison_info_pannes
@@ -204,7 +206,7 @@ actions:
     data:
       title: "🕐 Nouvelle heure de rétablissement"
       message: >
-        {{ as_timestamp(trigger.from_state.state) | timestamp_custom('%H:%M') }}
+        {{ as_timestamp(trigger.from_state.state) | timestamp_custom('%H:%M') if trigger.from_state.state != 'unknown' else "En évaluation" }}
         → {{ as_timestamp(trigger.to_state.state) | timestamp_custom('%H:%M') }}
 ```
 
