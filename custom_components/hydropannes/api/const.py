@@ -17,12 +17,18 @@ SEARCH_DUPLICATES_CODE: Final = "BSSP0001"
 ROOT_ON: Final = "A"
 ROOT_OFF: Final = "N"
 
+# idInterruption.typeObjet of the notice of a planned interruption. "I" is an interruption of the service, planned or not.
+OBJECT_TYPE_NOTICE: Final = "A"
+
+# How long after its rounded estimated end the site still shows that end instead of an expired one.
+ESTIMATE_GRACE_PERIOD: Final = timedelta(minutes=30)
+
 # Planned interruption etat values, as the Info-pannes site names them. The etat alone says whether a planned interruption is confirmed, postponed, shifted or cancelled.
 PLANNED_POSTPONED: Final = "R"  # new window in dateDebutReport/dateFinReport
 PLANNED_SHIFTED: Final = "E"  # new window in dateDebutDecalage/dateFinDecalage
 PLANNED_CANCELLED: Final = "A"
 
-# Unplanned interruption etat values. The site takes C (courante), I (non confirmée isolée) and N (non confirmée) as an outage under way whatever the root etat, and T as terminated.
+# Etat values of an interruption of the service, planned or not. The site takes C (courante), I (non confirmée isolée) and N (non confirmée) as an outage under way whatever the root etat, and T as terminated.
 OUTAGE_ONGOING: Final = frozenset({"C", "I", "N"})
 OUTAGE_TERMINATED: Final = "T"
 

@@ -348,10 +348,9 @@ def test_description_is_not_recorded(cls) -> None:
         pytest.param({"typeFinPrevue": "U"}, "retablissement_en_evaluation", id="fin_u"),
         pytest.param({"typeFinPrevue": "D"}, "retablissement_prevu", id="fin_d"),
         pytest.param({"typeFinPrevue": "F"}, "fin_non_determinee", id="fin_f"),
-        pytest.param(
-            {"typeFinPrevue": "ZZ"}, None, id="fin_inconnue"
-        ),  # unknown code -> no fabricated state
-        pytest.param({}, None, id="vide"),
+        # Without a known code, the site shows its assessment step.
+        pytest.param({"typeFinPrevue": "ZZ"}, "evaluation_travaux", id="fin_inconnue"),
+        pytest.param({}, "evaluation_travaux", id="vide"),
     ],
 )
 def test_statut_intervention_states(overrides, expected) -> None:
@@ -378,7 +377,7 @@ def test_statut_intervention_states(overrides, expected) -> None:
             STATUT_INTERVENTION_DESCRIPTIONS["travaux_par_priorite"],
             id="travaux_par_priorite",
         ),
-        pytest.param({}, None, id="vide"),  # no state, no description
+        pytest.param({}, STATUT_INTERVENTION_DESCRIPTIONS["evaluation_travaux"], id="vide"),
     ],
 )
 def test_statut_intervention_description(overrides, expected) -> None:

@@ -52,11 +52,19 @@ def make_interruption(**overrides: Any) -> dict[str, Any]:
         "interruptionPlanifiee": False,
     }
     interruption.update(overrides)
-    if not interruption["interruptionPlanifiee"] and "etat" not in overrides:
-        # Like real payloads: an unplanned interruption is "C" while under way and "T" once its dateFin is past.
-        date_fin = interruption.get("dateFin")
-        ended = date_fin is not None and dt_util.parse_datetime(date_fin) <= dt_util.now()
-        interruption["etat"] = "T" if ended else "C"
+    if "etat" not in overrides:
+        # Like real payloads: "C" while under way, "T" once dateFin is past, and "P" for the notice of a planned interruption that has not started.
+        start, end = (
+            dt_util.parse_datetime(value) if value else None
+            for value in (interruption.get("dateDebut"), interruption.get("dateFin"))
+        )
+        now = dt_util.now()
+        if end and end <= now:
+            interruption["etat"] = "T"
+        elif interruption["interruptionPlanifiee"] and start and start > now:
+            interruption["etat"] = "P"
+        else:
+            interruption["etat"] = "C"
     return {k: v for k, v in interruption.items() if v is not None}
 
 

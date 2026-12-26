@@ -1,6 +1,6 @@
 """Regression tests for HydroPannesDureeSensor duration calculation.
 
-Guards against the duration sensor reporting negative values for upcoming planned interventions, and against measuring a rescheduled planned interruption with its cancelled original slot instead of its effective window.
+Guards against the duration sensor reporting negative values for upcoming planned interventions, and against counting the window of a notice as time without power.
 """
 
 from __future__ import annotations
@@ -52,8 +52,8 @@ def test_future_planned_intervention_returns_none_not_negative() -> None:
     assert duree_for(payload) is None
 
 
-def test_rescheduled_planned_interruption_measured_against_report_window() -> None:
-    # Postponed original slot 48h ago; new window started 1h ago, ends in 1h.
+def test_notice_has_no_duration_even_inside_its_window() -> None:
+    # Postponed original slot 48h ago; new window started 1h ago, ends in 1h. The notice only announces the power cut.
     intr = make_interruption(
         interruptionPlanifiee=True,
         etat="R",
@@ -64,10 +64,14 @@ def test_rescheduled_planned_interruption_measured_against_report_window() -> No
         dateFinReport=hours_from_now(1),
     )
     payload = make_payload(etat="A", interruptions=[intr])
-    duree = duree_for(payload)
+    assert duree_for(payload) is None
+
+
+def test_planned_cut_under_way_has_a_duration() -> None:
+    intr = make_interruption(interruptionPlanifiee=True, etat="C", dateDebut=hours_from_now(-2))
+    duree = duree_for(make_payload(etat="N", interruptions=[intr]))
     assert duree is not None
-    # 2h effective window, not the ~48h since the cancelled slot.
-    assert 7150 <= duree <= 7250
+    assert 7100 <= duree <= 7300
 
 
 def test_no_interruption_returns_none() -> None:

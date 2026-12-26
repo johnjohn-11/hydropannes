@@ -131,7 +131,8 @@ class HydroPannesInterventionPlanifieeBinarySensor(HydroPannesBinarySensorBase):
         """Summarize a planned interruption the way the site's planned-interruption card shows it."""
         item: dict[str, Any] = {
             "debut": _iso(intr.effective_start),
-            "fin": _iso(intr.effective_end),
+            # Once the power is cut, the API gives an estimated end instead of dateFin.
+            "fin": _iso(intr.display_end),
             "duree_prevue": intr.planned_duration_minutes,
         }
         # For a long planned interruption, when the payload's grapActif is true, the site warns about a gradual restoration and shows the end as a window.
