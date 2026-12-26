@@ -122,13 +122,13 @@ def test_round_up_quarter(minute, expected) -> None:
     assert (rounded.hour, rounded.minute, rounded.second) == (*expected, 30)
 
 
-def test_estimate_just_expired_stays_prevu_until_the_quarter() -> None:
-    # One minute ago, but rounded up to a quarter hour that is still ahead of now.
+def test_estimate_just_expired_stays_prevu_for_half_an_hour() -> None:
+    # One minute ago, but the site rounds it up to 14:30 and waits 30 more minutes.
     now = datetime(2026, 9, 25, 14, 20, tzinfo=dt_util.UTC)
     intr = make_interruption(dateFin=None, dateFinEstimeeMax="2026-09-25T14:19:00+00:00")
     payload = make_payload(etat="N", interruptions=[intr])
     assert build(HydroPannesRetablissementSensor, payload, now=now).native_value == "prevu"
-    later = now + timedelta(minutes=11)
+    later = now + timedelta(minutes=41)
     assert build(HydroPannesRetablissementSensor, payload, now=later).native_value == "en_revision"
 
 
@@ -193,19 +193,23 @@ def test_new_attributes_are_not_recorded() -> None:
 
 
 @pytest.mark.parametrize(
-    ("date_fin", "statut", "retablissement"),
+    ("estimee", "retablissement"),
     [
-        pytest.param(hours_from_now(2), "retablissement_prevu", "prevu", id="fin_connue"),
-        pytest.param(None, "travaux_en_cours", None, id="fin_inconnue"),
+        pytest.param(hours_from_now(2), "prevu", id="estimee"),
+        pytest.param(None, "en_evaluation", id="sans_estimee"),
     ],
 )
-def test_planned_in_progress_steps(date_fin, statut, retablissement) -> None:
-    # Recorded planned interruptions carry no codeIntervention nor typeFinPrevue.
+def test_planned_in_progress_steps(estimee, retablissement) -> None:
+    # Recorded payloads: a planned interruption under way has status "C", no dateFin and an estimated end.
     intr = make_interruption(
-        interruptionPlanifiee=True, etat="P", dateDebut=hours_from_now(-1), dateFin=date_fin
+        interruptionPlanifiee=True,
+        etat="C",
+        codeIntervention="L",
+        dateDebut=hours_from_now(-1),
+        dateFinEstimeeMax=estimee,
     )
     payload = make_payload(etat="N", interruptions=[intr])
-    assert build(HydroPannesStatutInterventionSensor, payload).native_value == statut
+    assert build(HydroPannesStatutInterventionSensor, payload).native_value == "travaux_en_cours"
     assert build(HydroPannesRetablissementSensor, payload).native_value == retablissement
 
 
@@ -214,11 +218,19 @@ def test_planned_in_progress_never_under_review() -> None:
     intr = make_interruption(
         interruptionPlanifiee=True,
         dateDebut=hours_from_now(-3),
-        dateFin=hours_from_now(1),
         dateFinEstimeeMax=hours_from_now(-1),
     )
     payload = make_payload(etat="N", interruptions=[intr])
-    assert build(HydroPannesRetablissementSensor, payload).native_value == "prevu"
+    assert build(HydroPannesRetablissementSensor, payload).native_value == "en_evaluation"
+
+
+def test_planned_sensor_gives_the_estimated_end_once_the_power_is_cut() -> None:
+    intr = make_interruption(
+        interruptionPlanifiee=True, etat="C", dateFinEstimeeMax=hours_from_now(2)
+    )
+    payload = make_payload(etat="N", interruptions=[intr])
+    attrs = build(HydroPannesInterventionPlanifieeBinarySensor, payload).extra_state_attributes
+    assert attrs["fin"] == _iso_local(intr["dateFinEstimeeMax"])
 
 
 def test_upcoming_planned_has_no_restoration_step() -> None:

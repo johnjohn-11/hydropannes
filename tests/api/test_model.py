@@ -52,9 +52,11 @@ def test_outage_active_when_end_in_future() -> None:
     assert h.is_active(find(h, intr)) is True
 
 
-def test_planned_not_active_when_root_on() -> None:
-    intr = make_interruption(interruptionPlanifiee=True, dateFin=None)
-    h = harness(etat="A", interruptions=[intr])
+@pytest.mark.parametrize("root", ["A", "N"])
+def test_notice_is_never_active(root: str) -> None:
+    """The site never shows a notice as under way, even inside its window."""
+    intr = make_interruption(interruptionPlanifiee=True, etat="P", dateFin=hours_from_now(3))
+    h = harness(etat=root, interruptions=[intr])
     assert h.is_active(find(h, intr)) is False
 
 
@@ -104,7 +106,7 @@ def test_postponed_planned_not_active_before_new_window(etat: str, suffix: str) 
 
 
 @pytest.mark.parametrize(("etat", "suffix"), [("R", "Report"), ("E", "Decalage")])
-def test_postponed_planned_active_inside_new_window(etat: str, suffix: str) -> None:
+def test_postponed_notice_not_active_inside_new_window(etat: str, suffix: str) -> None:
     intr = make_interruption(
         interruptionPlanifiee=True,
         etat=etat,
@@ -112,7 +114,7 @@ def test_postponed_planned_active_inside_new_window(etat: str, suffix: str) -> N
         **{f"dateDebut{suffix}": hours_from_now(-1), f"dateFin{suffix}": hours_from_now(2)},
     )
     h = harness(etat="N", interruptions=[intr])
-    assert h.is_active(find(h, intr)) is True
+    assert h.is_active(find(h, intr)) is False
 
 
 def test_postponed_planned_without_new_start_is_not_active() -> None:
@@ -136,7 +138,7 @@ def test_outage_not_terminated_when_postponed_without_new_end() -> None:
 
 
 @pytest.mark.parametrize(("etat", "suffix"), [("R", "Report"), ("E", "Decalage")])
-def test_postponed_or_shifted_terminated_follows_new_end(etat: str, suffix: str) -> None:
+def test_postponed_or_shifted_supersedes_until_its_new_end(etat: str, suffix: str) -> None:
     def planned(new_end: str) -> Interruption:
         return read(
             make_interruption(
@@ -147,12 +149,14 @@ def test_postponed_or_shifted_terminated_follows_new_end(etat: str, suffix: str)
             )
         )
 
-    assert planned(hours_from_now(-1)).is_terminated() is True
-    assert planned(hours_from_now(24)).is_terminated() is False
+    # The site never shows a notice as terminated, but a past one must not hide a restoration.
+    assert planned(hours_from_now(-1)).is_terminated() is False
+    assert planned(hours_from_now(-1)).supersedes_terminated() is False
+    assert planned(hours_from_now(24)).supersedes_terminated() is True
 
 
 def test_terminated_uses_given_now() -> None:
-    intr = read(make_interruption(dateFin="2026-01-15T10:00:00+00:00"))
+    intr = read(make_interruption(etat="C", dateFin="2026-01-15T10:00:00+00:00"))
     assert intr.is_terminated(datetime(2026, 1, 15, 9, tzinfo=UTC)) is False
     assert intr.is_terminated(datetime(2026, 1, 15, 10, tzinfo=UTC)) is True
 
@@ -316,7 +320,10 @@ def test_planned_priority() -> None:
     assert h.planned is not None and h.planned.raw is cancelled
     # Nothing in the future: the first listed.
     past = make_interruption(
-        interruptionPlanifiee=True, dateDebut=hours_from_now(-5), dateFin=hours_from_now(-4)
+        interruptionPlanifiee=True,
+        etat="P",
+        dateDebut=hours_from_now(-5),
+        dateFin=hours_from_now(-4),
     )
     h = harness(etat="A", interruptions=[past])
     assert h.planned is not None and h.planned.raw is past
@@ -325,11 +332,11 @@ def test_planned_priority() -> None:
 
 def test_planned_in_progress_is_the_planned_one() -> None:
     planned = make_interruption(
-        interruptionPlanifiee=True, dateDebut=hours_from_now(-1), dateFin=hours_from_now(2)
+        interruptionPlanifiee=True, etat="C", dateFinEstimeeMax=hours_from_now(2)
     )
     h = harness(etat="N", interruptions=[planned])
-    assert h.planned is not None and h.planned.raw is planned
-    assert h.is_planned_in_progress(h.planned) is True
+    assert h.active_outage is not None and h.active_outage.raw is planned
+    assert h.is_planned_in_progress(h.active_outage) is True
     assert h.out_of_sync is False
 
 

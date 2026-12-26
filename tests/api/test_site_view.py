@@ -209,7 +209,7 @@ def test_service_status(payload: dict[str, Any], expected: ServiceStatus | None)
         ),
         pytest.param(
             {"etat": "N", "interruptions": [make_interruption()]},
-            None,
+            InterventionStep.ASSESSMENT,
             id="no_code_at_all",
         ),
     ],
@@ -233,14 +233,19 @@ def test_intervention_step(payload: dict[str, Any], expected: InterventionStep |
             id="out_of_sync",
         ),
         pytest.param(
-            {"etat": "N", "interruptions": [planned(dateFin=hours_from_now(2))]},
+            {"etat": "N", "interruptions": [planned(dateFinEstimeeMax=hours_from_now(2))]},
             RestorationStep.EXPECTED,
-            id="planned_in_progress_with_end",
+            id="planned_in_progress_with_estimate",
         ),
         pytest.param(
             {"etat": "N", "interruptions": [planned()]},
-            None,
-            id="planned_in_progress_without_end",
+            RestorationStep.UNDER_ASSESSMENT,
+            id="planned_in_progress_without_estimate",
+        ),
+        pytest.param(
+            {"etat": "N", "interruptions": [planned(dateFinEstimeeMax=hours_from_now(-1))]},
+            RestorationStep.UNDER_ASSESSMENT,
+            id="planned_in_progress_estimate_past",
         ),
         pytest.param(
             {
@@ -274,25 +279,33 @@ def test_restoration_step(payload: dict[str, Any], expected: RestorationStep | N
     assert state(**payload).restoration_step is expected
 
 
-def test_restoration_estimate_is_rounded_up_to_the_quarter_hour() -> None:
-    """An estimate at 10:05 is shown as 10:15, so it is still expected at 10:10."""
-    now = datetime(2026, 1, 15, 15, 10, tzinfo=UTC)  # 10:10 in Hydro-Québec's time zone
+@pytest.mark.parametrize(
+    ("is_planned", "expires", "expired_step"),
+    [
+        pytest.param(False, (10, 45), RestorationStep.UNDER_REVISION, id="outage"),
+        pytest.param(True, (10, 40), RestorationStep.UNDER_ASSESSMENT, id="planned"),
+    ],
+)
+def test_estimate_expires_half_an_hour_after_its_rounded_time(
+    is_planned: bool, expires: tuple[int, int], expired_step: RestorationStep
+) -> None:
+    """An estimate at 10:07 is rounded to 10:15, or 10:10 for a planned interruption, and expires 30 minutes later."""
+    hour, minute = expires
+    now = datetime(2026, 1, 15, hour + 5, minute, tzinfo=UTC)  # UTC-5 in Hydro-Québec's time zone
     payload = make_payload(
         etat="N",
         interruptions=[
             make_interruption(
                 etat="C",
+                interruptionPlanifiee=is_planned,
                 dateDebut="2026-01-15T08:00:00-05:00",
-                dateFinEstimeeMax="2026-01-15T10:05:00-05:00",
+                dateFinEstimeeMax="2026-01-15T10:07:00-05:00",
             )
         ],
     )
     assert LocationState.from_payload(payload, now=now).restoration_step is RestorationStep.EXPECTED
-    later = now + timedelta(minutes=5)
-    assert (
-        LocationState.from_payload(payload, now=later).restoration_step
-        is RestorationStep.UNDER_REVISION
-    )
+    later = now + timedelta(minutes=1)
+    assert LocationState.from_payload(payload, now=later).restoration_step is expired_step
 
 
 # ---------------------------------------------------------------------------
@@ -382,7 +395,7 @@ def test_service_problem(payload: dict[str, Any], expected: bool) -> None:
             id="unplanned_under_way_whatever_the_root",
         ),
         pytest.param(
-            {"etat": "A", "interruptions": [planned()]},
+            {"etat": "A", "interruptions": [planned(etat="P")]},
             False,
             id="fed",
         ),
@@ -565,3 +578,175 @@ def test_fallback_window_of_a_confirmed_interruption() -> None:
 )
 def test_no_fallback_window(fields: dict[str, Any]) -> None:
     assert read(interruptionPlanifiee=True, **fields).fallback_window is None
+
+
+# ---------------------------------------------------------------------------
+# Notices and interruptions of the service, told apart as on the site
+# ---------------------------------------------------------------------------
+
+
+def _notice(start: float, end: float, etat: str = "P", **fields: Any) -> dict[str, Any]:
+    return planned(
+        idInterruption={"site": "ORL", "typeObjet": "A", "noInterruption": 1, "noSection": 1},
+        etat=etat,
+        dateDebut=hours_from_now(start),
+        dateFin=hours_from_now(end),
+        **fields,
+    )
+
+
+def _planned_cut(etat: str = "C", **fields: Any) -> dict[str, Any]:
+    return planned(
+        idInterruption={"site": "ORL", "typeObjet": "I", "noInterruption": 2, "noSection": 1},
+        etat=etat,
+        **fields,
+    )
+
+
+@pytest.mark.parametrize("other_etat", ["A", "P"], ids=["cancelled", "confirmed"])
+@pytest.mark.parametrize("other_first", [True, False], ids=["listed_first", "listed_last"])
+def test_planned_cut_wins_over_a_notice_whatever_the_order(
+    other_etat: str, other_first: bool
+) -> None:
+    under_way = _planned_cut(dateFinEstimeeMax=hours_from_now(3))
+    tomorrow = _notice(24, 28, other_etat)
+    s = state(etat="N", interruptions=[tomorrow, under_way][:: 1 if other_first else -1])
+    assert s.service_status is ServiceStatus.PLANNED_IN_PROGRESS
+    assert s.intervention_step is InterventionStep.WORK_IN_PROGRESS
+    assert s.restoration_step is RestorationStep.EXPECTED
+    assert s.current is not None and s.current.raw is under_way
+
+
+def test_planned_cut_over_is_terminated() -> None:
+    s = state(etat="A", interruptions=[_planned_cut("T", dateFin=hours_from_now(-1))])
+    assert s.service_status is ServiceStatus.PLANNED_TERMINATED
+    assert s.intervention_step is InterventionStep.RESTORED
+    assert s.pending_planned == ()
+
+
+@pytest.mark.parametrize(
+    "notice",
+    [
+        pytest.param(_notice(-1, 3), id="confirmed"),
+        pytest.param(
+            _notice(
+                -100, -96, "R", dateDebutReport=hours_from_now(-1), dateFinReport=hours_from_now(3)
+            ),
+            id="postponed",
+        ),
+        pytest.param(_notice(24, 28, "A"), id="cancelled"),
+    ],
+)
+def test_power_off_with_only_a_notice_is_an_outage_without_details(notice: dict[str, Any]) -> None:
+    s = state(etat="N", interruptions=[notice])
+    assert s.out_of_sync is True
+    assert s.service_status is ServiceStatus.OUTAGE
+    assert s.current is None
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        pytest.param(_notice(-30, -26, "A"), id="cancelled"),
+        pytest.param(_notice(24, 28), id="tomorrow"),
+    ],
+)
+def test_earliest_pending_notice_is_shown(other: dict[str, Any]) -> None:
+    open_window = _notice(-1, 3)
+    s = state(etat="A", interruptions=[other, open_window])
+    assert s.planned is not None and s.planned.raw is open_window
+    assert s.service_status is ServiceStatus.PLANNED_UPCOMING
+
+
+def test_past_notice_stays_upcoming_as_long_as_it_is_listed() -> None:
+    past = _notice(-30, -26)
+    s = state(etat="A", interruptions=[past])
+    assert s.service_status is ServiceStatus.PLANNED_UPCOMING
+    assert s.intervention_step is InterventionStep.PLANNED_UPCOMING
+    assert [i.raw for i in s.pending_planned] == [past]
+
+
+@pytest.mark.parametrize("past_first", [True, False], ids=["listed_first", "listed_last"])
+def test_past_notice_comes_after_the_pending_ones(past_first: bool) -> None:
+    """The site shows a past notice first and lists the next one under it. A single state shows the next one."""
+    past, tomorrow = _notice(-30, -26), _notice(24, 28)
+    cancelled = _notice(12, 16, "A")
+    listed = [past, cancelled, tomorrow][:: 1 if past_first else -1]
+    s = state(etat="A", interruptions=listed)
+    assert s.planned is not None and s.planned.raw is tomorrow
+    assert [i.raw for i in s.pending_planned] == [tomorrow, past]
+
+
+def test_past_notice_does_not_hide_a_restoration() -> None:
+    restored = make_interruption(etat="T", dateFin=hours_from_now(-1))
+    s = state(etat="A", interruptions=[_notice(-30, -26), restored])
+    assert s.service_status is ServiceStatus.RESTORED
+
+
+def test_postponed_notice_stays_postponed_after_its_new_window() -> None:
+    notice = _notice(
+        -100, -96, "R", dateDebutReport=hours_from_now(-6), dateFinReport=hours_from_now(-2)
+    )
+    s = state(etat="A", interruptions=[notice])
+    assert s.service_status is ServiceStatus.PLANNED_POSTPONED
+    assert s.intervention_step is InterventionStep.PLANNED_POSTPONED
+
+
+@pytest.mark.parametrize(("etat", "suffix"), [("R", "Report"), ("E", "Decalage")])
+def test_new_window_under_way_counts_as_ongoing(etat: str, suffix: str) -> None:
+    new_window = {f"dateDebut{suffix}": hours_from_now(-1), f"dateFin{suffix}": hours_from_now(3)}
+    s = state(etat="N", interruptions=[_notice(-100, -96, etat, **new_window)])
+    assert s.has_ongoing_interruption is True
+
+
+def test_outage_under_way_with_a_past_end_is_not_restored() -> None:
+    intr = make_interruption(etat="C", codeIntervention="L", dateFin=hours_from_now(-1))
+    s = state(etat="N", interruptions=[intr])
+    assert s.service_status is ServiceStatus.OUTAGE
+    assert s.intervention_step is InterventionStep.RESTORATION_EXPECTED
+
+
+def test_gradual_flag_does_not_apply_to_a_notice() -> None:
+    s = state(etat="A", interruptions=[_notice(24, 28)], repriseGraduellePossible=True)
+    assert s.service_status is ServiceStatus.PLANNED_UPCOMING
+    assert s.intervention_step is InterventionStep.PLANNED_UPCOMING
+
+
+def test_terminated_major_outage_outranks_a_regular_one_once_fed() -> None:
+    """The site ranks major outages first, terminated ones included once the location is fed."""
+    major = make_interruption(etat="T", niveauUrgence="M", dateFin=hours_from_now(-1))
+    regular = make_interruption(etat="C")
+    s = state(etat="A", interruptions=[regular, major])
+    assert s.service_status is ServiceStatus.RESTORED
+    assert s.current is not None and s.current.raw is major
+    assert state(etat="N", interruptions=[regular, major]).service_status is ServiceStatus.OUTAGE
+
+
+def test_terminated_outage_starts_with_the_overlapping_one() -> None:
+    """The site moves the start back over overlapping sections, once terminated too."""
+    first = make_interruption(etat="T", dateDebut=hours_from_now(-5), dateFin=hours_from_now(-2))
+    second = make_interruption(etat="T", dateDebut=hours_from_now(-3), dateFin=hours_from_now(-1))
+    s = state(etat="A", interruptions=[first, second])
+    assert s.current is not None and s.current.raw is second
+    assert s.current.start == datetime.fromisoformat(first["dateDebut"])
+
+
+@pytest.mark.parametrize(
+    ("code", "step"),
+    [("N", InterventionStep.ASSESSMENT), ("L", InterventionStep.WORK_BY_PRIORITY)],
+)
+def test_major_planned_cut_follows_the_outage_steps(code: str, step: InterventionStep) -> None:
+    """The site picks the outage tracker for a major interruption, planned or not."""
+    cut = _planned_cut(
+        niveauUrgence="M", codeIntervention=code, dateFinEstimeeMax=hours_from_now(-2)
+    )
+    s = state(etat="N", interruptions=[cut])
+    assert s.service_status is ServiceStatus.MAJOR_OUTAGE
+    assert s.intervention_step is step
+    assert s.restoration_step is RestorationStep.UNDER_REVISION
+
+
+@pytest.mark.parametrize("code", [None, "Z"], ids=["missing", "unknown"])
+def test_outage_without_a_known_intervention_code_is_under_assessment(code: str | None) -> None:
+    s = state(etat="N", interruptions=[make_interruption(etat="C", codeIntervention=code)])
+    assert s.intervention_step is InterventionStep.ASSESSMENT
