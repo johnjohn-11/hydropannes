@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
 from homeassistant.util import dt as dt_util
 
+from .api import round_up_quarter
 from .api.const import GRADUAL_RESTORATION_END_MARGIN
 from .entity import HydroPannesEntity
 
@@ -67,7 +68,8 @@ class HydroPannesCalendar(HydroPannesEntity, CalendarEntity):
         return sorted(events, key=lambda e: e.start)
 
     def _event(self, intr: Interruption) -> CalendarEvent | None:
-        debut, fin = intr.effective_start, intr.effective_end
+        # Once the power is cut, the API gives an estimated end instead of dateFin.
+        debut, fin = intr.effective_start, intr.display_end
         if debut is None:
             return None
         debut = dt_util.as_local(debut)
@@ -76,6 +78,10 @@ class HydroPannesCalendar(HydroPannesEntity, CalendarEntity):
             fin = debut + (
                 timedelta(minutes=duree) if duree is not None and duree > 0 else _DEFAULT_LENGTH
             )
+        now = dt_util.now()
+        if fin <= now and self._etat.is_planned_in_progress(intr):
+            # The power is still cut past the estimate: keep the event going, by quarter hours so that its end does not change at every update.
+            fin = round_up_quarter(now.replace(second=0, microsecond=0) + timedelta(minutes=1))
         fin = dt_util.as_local(fin)
         en = self._english
         lines = []
