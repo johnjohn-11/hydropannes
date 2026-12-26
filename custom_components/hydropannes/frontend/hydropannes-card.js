@@ -26,11 +26,13 @@ const TEXT = {
     // Official wording of the site's outage tracker (TRACKERS.ETAPE-PANNE).
     steps: {
       debut: "Début de la panne",
+      debut_intervention: "Début de l’interruption",
       analyse: "Évaluation des travaux requis",
       en_route: "Équipe désignée",
       en_cours: "Travaux en cours sur le réseau électrique",
       en_cours_purs: "Réalisation des travaux par ordre de priorité",
       analyse_en_cours: "Heure de rétablissement en cours d’évaluation",
+      delai_en_cours: "Délai de rétablissement en cours d’évaluation",
       en_revision: "Heure de rétablissement en cours de révision",
       prevision: "Rétablissement prévu",
       retabli: "Service rétabli",
@@ -54,11 +56,13 @@ const TEXT = {
     missing: "Entity not found",
     steps: {
       debut: "Start of power outage",
+      debut_intervention: "Start of service interruption",
       analyse: "Assessment of work required",
       en_route: "Crew assigned",
       en_cours: "Work in progress on the power grid",
       en_cours_purs: "Work proceeding in order of priority",
       analyse_en_cours: "Estimated restoration time under analysis",
+      delai_en_cours: "Estimated restoration time under analysis",
       en_revision: "Estimated restoration time under review",
       prevision: "Power restoration expected",
       retabli: "Power restored",
@@ -82,6 +86,14 @@ const STATUS = {
 
 // The tracker is drawn for an unplanned outage, from its start to the restoration.
 const TRACKED = new Set(["panne_en_cours", "panne_majeure", "reprise_graduelle", "service_retabli"]);
+
+// While one of these lasts, the end shown is an estimate.
+const ONGOING = new Set([
+  "panne_en_cours",
+  "panne_majeure",
+  "reprise_graduelle",
+  "interruption_planifiee_en_cours",
+]);
 
 // Intervention state → index of the current step, as the site's panneCodeEtape pipe does with codeIntervention: R (crew on the way) → 2, L (on site) → 3, anything else → 1. The start (0) is always passed.
 const STEP_INDEX = {
@@ -251,9 +263,11 @@ class HydroPannesCard extends HTMLElement {
     const sections = [];
     if (info && TRACKED.has(info.state)) {
       sections.push(this._tracker(text, entities, info));
+    } else if (info && info.state === "interruption_planifiee_en_cours") {
+      sections.push(this._plannedTracker(text, entities));
     }
     if (info && info.state !== "aucune_panne" && !UNKNOWN.has(info.state)) {
-      sections.push(this._details(text, entities));
+      sections.push(this._details(text, entities, info));
     }
     sections.push(this._planned(text, entities));
 
@@ -292,17 +306,31 @@ class HydroPannesCard extends HTMLElement {
       ? "retabli"
       : LAST_STEP[restoration && restoration.state] || "prevision";
     const steps = ["debut", "analyse", "en_route", major ? "en_cours_purs" : "en_cours", last];
-    const items = steps.map((step, index) => {
-      const cls = index < current || restored ? "done" : index === current ? "current" : "";
-      return `<li class="${cls}"><span class="dot"></span><span>${escape(text.steps[step])}</span></li>`;
-    });
     const description = intervention && intervention.attributes.description;
-    return `<ol class="tracker">${items.join("")}</ol>${
+    return `${this._steps(text, steps, current, restored)}${
       description ? `<p class="note">${escape(description)}</p>` : ""
     }`;
   }
 
-  _details(text, entities) {
+  /** The three steps the site shows while the power is cut for a planned interruption. */
+  _plannedTracker(text, entities) {
+    const intervention = this._known(this._state(entities, "statut_intervention"));
+    const restoration = this._known(this._state(entities, "retablissement"));
+    const last =
+      restoration && restoration.state === "en_evaluation" ? "delai_en_cours" : "prevision";
+    const current = intervention && intervention.state === "retablissement_prevu" ? 2 : 1;
+    return this._steps(text, ["debut_intervention", "en_cours", last], current, false);
+  }
+
+  _steps(text, steps, current, restored) {
+    const items = steps.map((step, index) => {
+      const cls = index < current || restored ? "done" : index === current ? "current" : "";
+      return `<li class="${cls}"><span class="dot"></span><span>${escape(text.steps[step])}</span></li>`;
+    });
+    return `<ol class="tracker">${items.join("")}</ol>`;
+  }
+
+  _details(text, entities, info) {
     const rows = [];
     const add = (label, value, note) => {
       if (value === undefined || value === null || value === "") return;
@@ -318,7 +346,7 @@ class HydroPannesCard extends HTMLElement {
 
     const end = this._known(this._state(entities, "date_fin"));
     if (end) {
-      const estimated = end.attributes.icon === "mdi:clock-alert";
+      const estimated = ONGOING.has(info.state);
       const earliest = end.attributes.fin_estimee_min;
       const value = earliest
         ? text.between(this._dateTime(earliest), this._time(end.state))

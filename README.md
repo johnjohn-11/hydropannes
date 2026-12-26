@@ -220,7 +220,7 @@ Envoie une notification à chaque changement de l'état Info-pannes d'un lieu (p
 
 ## Carte de suivi
 
-L'intégration fournit une carte de tableau de bord qui reprend le suivi du site Info-pannes : l'état du lieu, les étapes de l'intervention pendant une panne, le début, la fin prévue, la cause, les adresses touchées et la prochaine interruption planifiée.
+L'intégration fournit une carte de tableau de bord qui reprend le suivi du site Info-pannes : l'état du lieu, les étapes de l'intervention pendant une panne ou une interruption planifiée, le début, la fin prévue, la cause, les adresses touchées et la prochaine interruption planifiée.
 
 ```yaml
 type: custom:hydropannes-card

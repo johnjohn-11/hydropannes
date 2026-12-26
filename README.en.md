@@ -220,7 +220,7 @@ Sends a notification on each change of a location's Outage info state (outage, m
 
 ## Tracker card
 
-The integration ships a dashboard card laid out like the Info-pannes tracker: the status of the location, the intervention steps during an outage, the start, the expected end, the cause, the affected addresses and the next planned interruption.
+The integration ships a dashboard card laid out like the Info-pannes tracker: the status of the location, the intervention steps during an outage or a planned interruption, the start, the expected end, the cause, the affected addresses and the next planned interruption.
 
 ```yaml
 type: custom:hydropannes-card
