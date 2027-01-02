@@ -331,13 +331,16 @@ class Interruption:
     def elapsed(self, now: datetime | None = None) -> timedelta | None:
         """Return how long the interruption has lasted, None before the start of its window in force and for a notice, which only announces a power cut.
 
-        Measured to the end of that window, or to ``now`` while it has none.
+        Measured to ``now`` while it is under way or its end is still ahead, else to the end of that window.
         """
         start = self.effective_start
         now = _now(now)
         if self.is_notice or not start or start > now:
             return None
-        return max((self.effective_end or now) - start, timedelta(0))
+        end = self.effective_end
+        if end is None or end > now or self.status in OUTAGE_ONGOING:
+            end = now
+        return max(end - start, timedelta(0))
 
     @property
     def may_restore_gradually(self) -> bool:

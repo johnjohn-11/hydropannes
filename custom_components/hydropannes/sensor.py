@@ -346,7 +346,7 @@ class HydroPannesDureeSensor(HydroPannesSensorBase):
     def native_value(self) -> int | None:
         """Return the interruption duration in seconds.
 
-        Uses the effective start/end dates so postponed or rescheduled planned interruptions are measured against their real (rescheduled) window rather than the cancelled original slot. Returns None when the interruption has not started yet (e.g. an upcoming planned intervention), which avoids reporting a negative duration. When the interruption is ongoing (no effective end date), the elapsed time up to now is returned.
+        Uses the effective start/end dates so postponed or rescheduled planned interruptions are measured against their real (rescheduled) window rather than the cancelled original slot. Returns None when the interruption has not started yet (e.g. an upcoming planned intervention), which avoids reporting a negative duration. While the interruption is ongoing, the elapsed time up to now is returned, even when it has an end date.
         """
         outage = self._etat.current
         elapsed = outage.elapsed(dt_util.utcnow()) if outage else None

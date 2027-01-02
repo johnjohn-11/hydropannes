@@ -95,12 +95,13 @@ const ONGOING = new Set([
   "interruption_planifiee_en_cours",
 ]);
 
-// Intervention state → index of the current step, as the site's panneCodeEtape pipe does with codeIntervention: R (crew on the way) → 2, L (on site) → 3, anything else → 1. The start (0) is always passed.
+// Intervention state → index of the current step, as the site's panneCodeEtape pipe does: an outage with an end → 4, else codeIntervention R (crew on the way) → 2, L (on site) → 3, anything else → 1. The start (0) is always passed.
 const STEP_INDEX = {
   equipe_designee: 2,
   travaux_en_cours: 3,
   travaux_par_priorite: 3,
   reprise_graduelle: 3,
+  retablissement_prevu: 4,
 };
 
 // Restoration state → wording of the last step while the outage lasts.
