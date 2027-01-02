@@ -102,6 +102,19 @@ async def test_polling_uses_normal_interval_without_outage(
     assert coordinator.update_interval == timedelta(seconds=UPDATE_INTERVAL)
 
 
+async def test_polling_speeds_up_when_the_outage_has_no_detail_yet(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    """A location without power is polled fast even while no interruption is listed."""
+    payload = [{"etat": "N", "idLieuConso": LIEU, "interruptions": []}]
+    aioclient_mock.get(API_URL.format(LIEU), json=payload)
+    coordinator = _coordinator(hass)
+
+    await coordinator._async_update_data()
+
+    assert coordinator.update_interval == timedelta(seconds=ACTIVE_OUTAGE_UPDATE_INTERVAL)
+
+
 async def test_status_change_time(hass: HomeAssistant, aioclient_mock, freezer) -> None:
     """Only a change of the overall status moves the time, not the first poll, a failed one or an unknown status."""
     coordinator = _coordinator(hass)
