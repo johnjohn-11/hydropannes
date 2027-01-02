@@ -145,8 +145,10 @@ actions:
     data:
       title: "✅ Service rétabli"
       message: >
-        ⏱️ Durée : {{ states('sensor.maison_duree', with_unit=True) }}
-        ⚠️ Cause : {{ state_translated('sensor.maison_cause') }}
+        {% set s = (states('sensor.maison_duree') | float(0) * {'min': 60, 'h': 3600, 'd': 86400}.get(state_attr('sensor.maison_duree', 'unit_of_measurement'), 1)) | round | int %}
+        {% set m = (s / 60) | round | int %}
+        ⏱️ Durée : {{ 'inconnue' if not s else s ~ ' s' if s < 60 else m ~ ' min' if m < 60 else m // 60 ~ ' h ' ~ m % 60 ~ ' min' }}
+        ⚠️ Cause : {{ state_translated('sensor.maison_cause') if states('sensor.maison_cause') != 'unknown' else 'inconnue' }}
 ```
 
 </details>
