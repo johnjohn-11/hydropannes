@@ -102,8 +102,9 @@ actions:
     data:
       title: "⚡ Power outage"
       message: >
-        Cause: {{ state_translated('sensor.home_cause') }}.
-        Estimated restoration: {{ states('sensor.home_end_date') }}.
+        {% set fin = as_timestamp(states('sensor.home_end_date'), 0) %}
+        Cause: {{ state_translated('sensor.home_cause') if states('sensor.home_cause') != 'unknown' else 'not known yet' }}.
+        Estimated restoration: {{ fin | timestamp_custom('%H:%M') if fin else 'being assessed' }}.
 ```
 
 </details>
