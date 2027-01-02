@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from unittest.mock import patch
 
+from aiohttp import RequestInfo, TooManyRedirects
+from multidict import CIMultiDict, CIMultiDictProxy
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from yarl import URL
 
 from custom_components.hydropannes.api.const import API_URL
 from custom_components.hydropannes.const import CONF_LIEU_CONSO, DOMAIN
@@ -88,4 +92,28 @@ async def test_report_hides_the_number_after_an_empty_answer(
     report = await async_get_config_entry_diagnostics(hass, entry)
 
     assert report["coordinator"]["last_error"]["message"] == "API returned an empty list"
+    assert LIEU not in str(report)
+
+
+async def test_report_masks_the_number_in_the_last_error(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    """aiohttp quotes the whole URL in some errors, such as a redirect loop."""
+    aioclient_mock.get(API_URL.format(LIEU), json=PAYLOAD)
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=LIEU, data={CONF_LIEU_CONSO: LIEU})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    url = URL(API_URL.format(LIEU))
+    error = TooManyRedirects(RequestInfo(url, "GET", CIMultiDictProxy(CIMultiDict()), url), ())
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(API_URL.format(LIEU), exc=error)
+    with patch("custom_components.hydropannes.api.client.asyncio.sleep"):
+        await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+    assert LIEU in entry.runtime_data.last_error["message"]
+    report = await async_get_config_entry_diagnostics(hass, entry)
+    assert "etats/****6789" in report["coordinator"]["last_error"]["message"]
     assert LIEU not in str(report)

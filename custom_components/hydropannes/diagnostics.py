@@ -28,6 +28,13 @@ async def async_get_config_entry_diagnostics(
     - The last API_HISTORY_SIZE distinct payloads with timestamps (redacted).
     """
     coordinator = entry.runtime_data
+    last_error = coordinator.last_error
+    if last_error:
+        # Some aiohttp errors quote the URL they failed on, which ends with the number.
+        message = last_error["message"].replace(
+            coordinator.lieu_conso, _mask(coordinator.lieu_conso)
+        )
+        last_error = {**last_error, "message": message}
 
     coordinator_info: dict[str, Any] = {
         "last_update_success": coordinator.last_update_success,
@@ -39,7 +46,7 @@ async def async_get_config_entry_diagnostics(
         "total_changes": coordinator.total_changes,
         "total_errors": coordinator.total_errors,
         # None if no error has occurred since the last HA restart.
-        "last_error": coordinator.last_error,
+        "last_error": last_error,
         # UTC timestamp of the last successful fetch, or None before the first.
         "last_success_time": (
             coordinator.last_success_time.isoformat() if coordinator.last_success_time else None
