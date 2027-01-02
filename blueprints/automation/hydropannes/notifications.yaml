@@ -102,6 +102,7 @@ triggers:
 
 variables:
   outage_sensors: !input outage_sensors
+  update_sensors: !input update_sensors
   notify_outages: !input notify_outages
   notify_planned: !input notify_planned
   entites: "{{ device_entities(device_id(trigger.entity_id)) | select('match', 'sensor\\.') | list }}"
@@ -148,6 +149,10 @@ variables:
       {%- endfor -%}
     {%- endif -%}
     {{ ns.t }}
+  # When the start of an upcoming interruption moves along with its end, the notification of the start already gives the new end.
+  debut_deplace: >-
+    {{ etat == 'interruption_planifiee_a_venir' and details.get('debut') in update_sensors
+       and (as_timestamp(trigger.to_state.last_changed) - as_timestamp(states[details.debut].last_changed)) | abs < 1 }}
   libelle_etat: "{{ state_translated(principal) if principal else '' }}"
   est_panne: "{{ etat in en_cours + ['service_retabli'] }}"
   en_panne_avant: "{{ etat_precedent in en_cours }}"
@@ -228,6 +233,7 @@ conditions:
             or (notify_planned and etat in planifiee and type_maj in ['debut', 'fin', 'adresses']))
            and trigger.from_state.state != trigger.to_state.state
            and (type_maj == 'fin' or trigger.from_state.state != 'unknown')
+           and not (type_maj == 'fin' and debut_deplace)
            and (now() - states[principal].last_changed).total_seconds() > 60 }}
       {%- else -%}
         {{ (precedent_connu or change_entre_temps)

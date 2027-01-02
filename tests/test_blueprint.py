@@ -1,4 +1,4 @@
-"""Notifications sent by the blueprint when the data comes back after failed polls."""
+"""Notifications sent by the blueprint."""
 
 from __future__ import annotations
 
@@ -11,12 +11,16 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+    async_mock_service,
+)
 
 from custom_components.hydropannes.api.const import API_URL
 from custom_components.hydropannes.const import CONF_LIEU_CONSO, DOMAIN
 
-from .conftest import make_interruption, make_payload
+from .conftest import hours_from_now, make_interruption, make_payload
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant, ServiceCall
@@ -52,6 +56,21 @@ def restored() -> dict[str, Any]:
     return make_payload(etat="A", interruptions=[make_interruption(etat="T", dateFin=end)])
 
 
+def planned(start: float, end: float) -> dict[str, Any]:
+    """Announce a planned interruption, its dates given in hours from now."""
+    return make_payload(
+        etat="A",
+        interruptions=[
+            make_interruption(
+                interruptionPlanifiee=True,
+                etat="P",
+                dateDebut=hours_from_now(start),
+                dateFin=hours_from_now(end),
+            )
+        ],
+    )
+
+
 def unknown() -> dict[str, Any]:
     return make_payload(etat="?")
 
@@ -74,8 +93,13 @@ async def poll(
     await hass.async_block_till_done()
 
 
-async def start(hass: HomeAssistant, aioclient_mock, payload: dict[str, Any]):
-    """Set the integration up with the blueprint watching it, return the entry and the notifications."""
+async def start(
+    hass: HomeAssistant, aioclient_mock, payload: dict[str, Any], details: tuple[str, ...] = ()
+):
+    """Set the integration up with the blueprint watching it, return the entry and the notifications.
+
+    ``details`` are the detail sensors to watch too, by unique id suffix.
+    """
     answer(aioclient_mock, payload)
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -92,14 +116,15 @@ async def start(hass: HomeAssistant, aioclient_mock, payload: dict[str, Any]):
     folder = Path(hass.config.path("blueprints/automation/hydropannes"))
     await hass.async_add_executor_job(lambda: folder.mkdir(parents=True, exist_ok=True))
     await hass.async_add_executor_job(shutil.copy, BLUEPRINT, folder / BLUEPRINT.name)
-    sensor = er.async_get(hass).async_get_entity_id(
-        "sensor", DOMAIN, f"{entry.entry_id}_info_pannes"
+    sensor, *updates = (
+        er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_{suffix}")
+        for suffix in ("info_pannes", *details)
     )
     calls = async_mock_service(hass, "notify", "notify")
     automation = {
         "use_blueprint": {
             "path": f"hydropannes/{BLUEPRINT.name}",
-            "input": {"outage_sensors": [sensor]},
+            "input": {"outage_sensors": [sensor], "update_sensors": updates},
         }
     }
     assert await async_setup_component(hass, "automation", {"automation": automation})
@@ -156,3 +181,24 @@ async def test_unseen_outage_note_needs_a_known_previous_state(
     await poll(hass, aioclient_mock, freezer, entry, None)
     await poll(hass, aioclient_mock, freezer, entry, restored())
     assert [LAST_POLL_NOTE in call.data["message"] for call in calls] == [True, False]
+
+
+@pytest.mark.parametrize(
+    ("details", "then", "expected"),
+    [
+        pytest.param(("date_debut", "datefin"), (72, 76), ["📅"], id="start_and_end"),
+        pytest.param(("date_debut", "datefin"), (24, 30), ["🕐"], id="end_only"),
+        pytest.param(("date_debut", "datefin"), (25, 28), ["📅"], id="start_only"),
+        pytest.param(("datefin",), (72, 76), ["🕐"], id="start_not_watched"),
+    ],
+)
+async def test_moved_planned_interruption_is_notified_once(
+    hass: HomeAssistant, aioclient_mock, freezer, details, then, expected
+) -> None:
+    moved = planned(*then)
+    entry, calls = await start(hass, aioclient_mock, planned(24, 28), details)
+    await poll(hass, aioclient_mock, freezer, entry, moved)
+    freezer.tick(timedelta(seconds=2))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert icons(calls) == expected
