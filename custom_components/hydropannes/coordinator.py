@@ -36,6 +36,7 @@ from .api import (
     HydroPannesStatusError,
     HydroPannesTimeoutError,
     LocationState,
+    ServiceStatus,
     missing_root_fields,
     unknown_interruption_fields,
     unknown_root_fields,
@@ -113,6 +114,10 @@ class HydroPannesDataUpdateCoordinator(DataUpdateCoordinator[LocationState]):
 
         # UTC timestamp of the most recent successful fetch. Consumed by the "Dernière MAJ" sensor and the diagnostics report; the base DataUpdateCoordinator exposes no such attribute.
         self.last_success_time: datetime | None = None
+
+        # When the overall status last changed, None until it changes after a start. Failed polls in between do not reset it, so an automation can tell a change found once the data is back from the same state coming back.
+        self.status_changed_at: datetime | None = None
+        self._last_status: ServiceStatus | None = None
 
         self.client = HydroPannesClient(
             async_get_clientsession(hass),
@@ -198,6 +203,7 @@ class HydroPannesDataUpdateCoordinator(DataUpdateCoordinator[LocationState]):
 
         state = LocationState.from_payload(result, now=dt_util.utcnow())
         self._adjust_update_interval(state)
+        self._track_status(state)
         self.last_success_time = dt_util.utcnow()
         return state
 
@@ -334,6 +340,15 @@ class HydroPannesDataUpdateCoordinator(DataUpdateCoordinator[LocationState]):
             len(self.api_history),
             API_HISTORY_SIZE,
         )
+
+    def _track_status(self, state: LocationState) -> None:
+        """Note when the overall status changes. An unknown status is ignored, like a failed poll."""
+        status = state.service_status
+        if status is None or status is self._last_status:
+            return
+        if self._last_status is not None:
+            self.status_changed_at = dt_util.utcnow()
+        self._last_status = status
 
     def _adjust_update_interval(self, state: LocationState) -> None:
         """Switch between fast and normal polling intervals.

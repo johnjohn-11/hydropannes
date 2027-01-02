@@ -12,6 +12,7 @@ from unittest.mock import MagicMock, patch
 
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import UpdateFailed
+from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
 
@@ -99,6 +100,36 @@ async def test_polling_uses_normal_interval_without_outage(
     await coordinator._async_update_data()
 
     assert coordinator.update_interval == timedelta(seconds=UPDATE_INTERVAL)
+
+
+async def test_status_change_time(hass: HomeAssistant, aioclient_mock, freezer) -> None:
+    """Only a change of the overall status moves the time, not the first poll, a failed one or an unknown status."""
+    coordinator = _coordinator(hass)
+    url = API_URL.format(LIEU)
+
+    async def poll(**answer: object) -> None:
+        freezer.tick(180)
+        aioclient_mock.clear_requests()
+        aioclient_mock.get(url, **answer)
+        with patch("custom_components.hydropannes.api.client.asyncio.sleep"):
+            await coordinator.async_refresh()
+
+    await poll(json=IDLE_PAYLOAD)
+    assert coordinator.status_changed_at is None
+
+    await poll(json=ACTIVE_PAYLOAD)
+    changed = coordinator.status_changed_at
+    assert changed == dt_util.utcnow()
+
+    await poll(json=ACTIVE_PAYLOAD)
+    await poll(status=500)
+    await poll(json=[{"etat": "?", "idLieuConso": LIEU, "interruptions": []}])
+    await poll(json=ACTIVE_PAYLOAD)
+    assert coordinator.status_changed_at == changed
+
+    await poll(status=500)
+    await poll(json=IDLE_PAYLOAD)
+    assert coordinator.status_changed_at == dt_util.utcnow()
 
 
 async def test_change_detection_and_history(hass: HomeAssistant, aioclient_mock) -> None:

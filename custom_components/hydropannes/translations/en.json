@@ -99,6 +99,9 @@
         "state_attributes": {
           "raison_annulation": {
             "name": "Cancellation reason"
+          },
+          "dernier_changement": {
+            "name": "Last change"
           }
         }
       },

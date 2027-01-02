@@ -3,7 +3,7 @@ blueprint:
   description: |
     # Notifications de pannes et d'interruptions planifiées
 
-    Envoie une notification quand l'état **Info-pannes** d'un lieu change : panne en cours, panne majeure, rétablissement graduel, service rétabli, ainsi que l'annonce, le début, la fin, l'annulation ou le report d'une interruption planifiée.
+    Envoie une notification quand l'état **Info-pannes** d'un lieu change : panne en cours, panne majeure, rétablissement graduel, service rétabli, ainsi que l'annonce, le début, la fin, l'annulation ou le report d'une interruption planifiée. Un changement survenu pendant que les données étaient indisponibles est notifié à leur retour, sauf après un redémarrage de Home Assistant.
 
     ## Configuration
 
@@ -83,9 +83,7 @@ triggers:
   - trigger: state
     id: etat
     entity_id: !input outage_sensors
-    not_from:
-      - unknown
-      - unavailable
+    # A change from unknown or unavailable is sorted out in the conditions.
     not_to:
       - unknown
       - unavailable
@@ -111,7 +109,15 @@ variables:
     {{ trigger.entity_id if trigger.id == 'etat'
        else outage_sensors | select('in', entites) | first | default('') }}
   etat: "{{ states(principal) if principal else '' }}"
-  etat_precedent: "{{ trigger.from_state.state if trigger.id == 'etat' else etat }}"
+  etat_precedent: >-
+    {%- if trigger.id != 'etat' -%}{{ etat }}
+    {%- else -%}{{ trigger.from_state.state if trigger.from_state else 'unknown' }}
+    {%- endif -%}
+  precedent_connu: "{{ etat_precedent not in ['unknown', 'unavailable'] }}"
+  # The data is back: dernier_changement tells an outage that started meanwhile from the same state coming back. It is empty after a restart.
+  change_entre_temps: >-
+    {{ trigger.id == 'etat' and not precedent_connu and trigger.from_state is not none
+       and as_timestamp(trigger.to_state.attributes.get('dernier_changement'), 0) > as_timestamp(trigger.from_state.last_changed) }}
   en_cours: ['panne_en_cours', 'panne_majeure', 'reprise_graduelle']
   planifiee: ['interruption_planifiee_a_venir', 'interruption_planifiee_en_cours']
   lieu: >-
@@ -195,7 +201,7 @@ variables:
           {%- set tm = (s / 60) | round | int -%}
           {%- set lignes = lignes + ['⏱️ Durée : ' ~ ((tm // 60 ~ 'h ') if tm >= 60 else '') ~ tm % 60 ~ 'min'] -%}
         {%- endif -%}
-        {%- if not en_panne_avant -%}{%- set lignes = lignes + ['ℹ️ Panne terminée avant le premier relevé'] -%}{%- endif -%}
+        {%- if precedent_connu and not en_panne_avant -%}{%- set lignes = lignes + ['ℹ️ Panne terminée avant le premier relevé'] -%}{%- endif -%}
       {%- elif heure('fin') -%}
         {%- set lignes = lignes + [('🕐 Fin estimée : ' if est_panne else '🕐 Fin prévue : ') ~ heure('fin')] -%}
       {%- elif etat in en_cours -%}
@@ -224,8 +230,9 @@ conditions:
            and (type_maj == 'fin' or trigger.from_state.state != 'unknown')
            and (now() - states[principal].last_changed).total_seconds() > 60 }}
       {%- else -%}
-        {{ (notify_outages and etat in en_cours + ['service_retabli'])
-           or (notify_planned and etat.startswith('interruption_planifiee_')) }}
+        {{ (precedent_connu or change_entre_temps)
+           and ((notify_outages and etat in en_cours + ['service_retabli'])
+                or (notify_planned and etat.startswith('interruption_planifiee_'))) }}
       {%- endif -%}
 
 actions:

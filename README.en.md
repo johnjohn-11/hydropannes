@@ -76,7 +76,7 @@ The `description` and `arrondi` attribute texts follow the Home Assistant langua
 
 In automations, use the state (`states()`). The translated label comes from `state_translated()`. States are the same in every language.
 
-**Outage info**: `aucune_panne`, `panne_en_cours`, `panne_majeure`, `reprise_graduelle`, `service_retabli`, `interruption_planifiee_en_cours`, `interruption_planifiee_a_venir`, `interruption_planifiee_terminee`, `interruption_planifiee_annulee`, `interruption_planifiee_reportee`. For a cancelled or postponed interruption, the `raison_annulation` attribute gives the reason.
+**Outage info**: `aucune_panne`, `panne_en_cours`, `panne_majeure`, `reprise_graduelle`, `service_retabli`, `interruption_planifiee_en_cours`, `interruption_planifiee_a_venir`, `interruption_planifiee_terminee`, `interruption_planifiee_annulee`, `interruption_planifiee_reportee`. For a cancelled or postponed interruption, the `raison_annulation` attribute gives the reason. The `dernier_changement` attribute gives the time of the last state change seen since startup.
 
 **Intervention status**: `evaluation_travaux`, `equipe_designee`, `travaux_en_cours`, `travaux_par_priorite`, `retablissement_en_evaluation`, `retablissement_prevu`, `fin_non_determinee`, `reprise_graduelle`, `service_retabli`, `interruption_planifiee_a_venir`, `interruption_planifiee_reportee`, `interruption_planifiee_annulee`.
 
@@ -216,7 +216,7 @@ actions:
 
 [![Import the blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjohnjohn-11%2Fhydropannes%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhydropannes%2Fnotifications.yaml)
 
-Sends a notification on each change of a location's Outage info state (outage, major outage, restoration, planned interruption announced, started, ended, cancelled or postponed), with the start, end, cause, work step and affected addresses. Optionally, it also warns of a new step, a new end time or a change in the number of affected addresses during an outage. The texts are in French.
+Sends a notification on each change of a location's Outage info state (outage, major outage, restoration, planned interruption announced, started, ended, cancelled or postponed), with the start, end, cause, work step and affected addresses. Optionally, it also warns of a new step, a new end time or a change in the number of affected addresses during an outage. A change that happened while the data was unavailable is notified once it is back. The texts are in French.
 
 ## Tracker card
 

@@ -229,11 +229,11 @@ def test_info_pannes_states(payload, expected) -> None:
 @pytest.mark.parametrize(
     ("etat", "code_remarque", "expected"),
     [
-        ("A", "92", {"raison_annulation": "conditions_meteorologiques"}),
-        ("R", "93", {"raison_annulation": "autres_travaux_urgents"}),
-        ("A", None, {"raison_annulation": None}),
+        ("A", "92", "conditions_meteorologiques"),
+        ("R", "93", "autres_travaux_urgents"),
+        ("A", None, None),
         # Neither cancelled nor postponed: no reason shown.
-        ("P", "92", {"raison_annulation": None}),
+        ("P", "92", None),
     ],
 )
 def test_info_pannes_exposes_raison_annulation(etat, code_remarque, expected) -> None:
@@ -247,7 +247,8 @@ def test_info_pannes_exposes_raison_annulation(etat, code_remarque, expected) ->
         dateFinReport=hours_from_now(50),
     )
     payload = make_payload(etat="A", interruptions=[intr])
-    assert build(HydroPannesInfoPannesSensor, payload).extra_state_attributes == expected
+    attributes = build(HydroPannesInfoPannesSensor, payload).extra_state_attributes
+    assert attributes["raison_annulation"] == expected
 
 
 # ---------------------------------------------------------------------------
