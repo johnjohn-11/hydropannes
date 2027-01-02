@@ -76,7 +76,7 @@ Les textes des attributs `description` et `arrondi` suivent la langue de Home As
 
 Dans une automatisation, utilisez l'état (`states()`). Le libellé traduit s'obtient avec `state_translated()`.
 
-**`info_pannes`** : `aucune_panne`, `panne_en_cours`, `panne_majeure`, `reprise_graduelle`, `service_retabli`, `interruption_planifiee_en_cours`, `interruption_planifiee_a_venir`, `interruption_planifiee_terminee`, `interruption_planifiee_annulee`, `interruption_planifiee_reportee`. Pour une interruption annulée ou reportée, l'attribut `raison_annulation` donne la raison.
+**`info_pannes`** : `aucune_panne`, `panne_en_cours`, `panne_majeure`, `reprise_graduelle`, `service_retabli`, `interruption_planifiee_en_cours`, `interruption_planifiee_a_venir`, `interruption_planifiee_terminee`, `interruption_planifiee_annulee`, `interruption_planifiee_reportee`. Pour une interruption annulée ou reportée, l'attribut `raison_annulation` donne la raison. L'attribut `dernier_changement` donne l'heure du dernier changement d'état vu depuis le démarrage.
 
 **`statut_intervention`** : `evaluation_travaux`, `equipe_designee`, `travaux_en_cours`, `travaux_par_priorite`, `retablissement_en_evaluation`, `retablissement_prevu`, `fin_non_determinee`, `reprise_graduelle`, `service_retabli`, `interruption_planifiee_a_venir`, `interruption_planifiee_reportee`, `interruption_planifiee_annulee`.
 
@@ -216,7 +216,7 @@ actions:
 
 [![Importer le blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fjohnjohn-11%2Fhydropannes%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fhydropannes%2Fnotifications.yaml)
 
-Envoie une notification à chaque changement de l'état Info-pannes d'un lieu (panne, panne majeure, rétablissement, interruption planifiée annoncée, commencée, terminée, annulée ou reportée), avec le début, la fin, la cause, l'étape des travaux et les adresses touchées. En option, il avertit aussi d'une nouvelle étape, d'une nouvelle heure de fin ou d'un changement du nombre d'adresses touchées pendant une panne. Les textes sont en français.
+Envoie une notification à chaque changement de l'état Info-pannes d'un lieu (panne, panne majeure, rétablissement, interruption planifiée annoncée, commencée, terminée, annulée ou reportée), avec le début, la fin, la cause, l'étape des travaux et les adresses touchées. En option, il avertit aussi d'une nouvelle étape, d'une nouvelle heure de fin ou d'un changement du nombre d'adresses touchées pendant une panne. Un changement survenu pendant que les données étaient indisponibles est notifié à leur retour. Les textes sont en français.
 
 ## Carte de suivi
 

@@ -123,15 +123,19 @@ class HydroPannesInfoPannesSensor(HydroPannesSensorBase):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Expose the reason Hydro-Québec gives for a cancelled or postponed planned interruption."""
-        if self.native_value not in (
+        """Expose the reason Hydro-Québec gives for a cancelled or postponed planned interruption, and when the state last changed."""
+        raison = None
+        if self.native_value in (
             "interruption_planifiee_annulee",
             "interruption_planifiee_reportee",
         ):
-            return {"raison_annulation": None}
-        planned = self._etat.planned
-        raison = RAISON_ANNULATION.get(planned.cancellation_reason or "") if planned else None
-        return {"raison_annulation": raison}
+            planned = self._etat.planned
+            raison = RAISON_ANNULATION.get(planned.cancellation_reason or "") if planned else None
+        change = self.coordinator.status_changed_at
+        return {
+            "raison_annulation": raison,
+            "dernier_changement": dt_util.as_local(change).isoformat() if change else None,
+        }
 
 
 class HydroPannesNiveauUrgenceSensor(HydroPannesSensorBase):

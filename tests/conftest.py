@@ -25,10 +25,12 @@ class FakeCoordinator:
         data: dict[str, Any] | None,
         last_success_time: datetime | None = None,
         now: datetime | None = None,
+        status_changed_at: datetime | None = None,
     ) -> None:
         """Store the API payload the mixin will interpret."""
         self.data = None if data is None else LocationState.from_payload(data, now=now)
         self.last_success_time = last_success_time
+        self.status_changed_at = status_changed_at
 
 
 def iso(dt: datetime) -> str:
