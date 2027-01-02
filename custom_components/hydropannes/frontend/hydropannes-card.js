@@ -249,8 +249,11 @@ class HydroPannesCard extends HTMLElement {
       })
       .concat(this._locale())
       .join("|");
-    if (signature === this._signature) return;
+    // The frontend replaces formatEntityState once translations are loaded, and when a device is renamed.
+    const formatter = this._hass.formatEntityState;
+    if (signature === this._signature && formatter === this._formatter) return;
     this._signature = signature;
+    this._formatter = formatter;
 
     const text = TEXT[this._locale().startsWith("fr") ? "fr" : "en"];
     const info = this._hass.states[this._config.entity];
