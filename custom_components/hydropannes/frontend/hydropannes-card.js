@@ -120,6 +120,15 @@ const escape = (value) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
 
+/** Round a time up to the next multiple of `step` minutes, as the site does before showing an estimate. */
+const roundUp = (value, step) => {
+  const date = new Date(value);
+  date.setMinutes(Math.ceil(date.getMinutes() / step) * step, 0, 0);
+  return date;
+};
+
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+
 class HydroPannesCard extends HTMLElement {
   static getConfigForm() {
     return {
@@ -270,7 +279,7 @@ class HydroPannesCard extends HTMLElement {
     if (info && info.state !== "aucune_panne" && !UNKNOWN.has(info.state)) {
       sections.push(this._details(text, entities, info));
     }
-    sections.push(this._planned(text, entities));
+    sections.push(this._planned(text, entities, info));
 
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `
@@ -349,11 +358,18 @@ class HydroPannesCard extends HTMLElement {
     if (end) {
       const estimated = ONGOING.has(info.state);
       const earliest = end.attributes.fin_estimee_min;
-      const value = earliest
-        ? text.between(this._dateTime(earliest), this._time(end.state))
-        : estimated
-          ? text.around(this._day(end.state), this._time(end.state))
-          : this._dateTime(end.state);
+      const step = info.state === "interruption_planifiee_en_cours" ? 5 : 15;
+      const last = estimated || earliest ? roundUp(end.state, step) : new Date(end.state);
+      const first = earliest && roundUp(earliest, step);
+      let value;
+      if (first && first < last) {
+        value = text.between(
+          this._dateTime(first),
+          sameDay(first, last) ? this._time(last) : this._dateTime(last),
+        );
+      } else {
+        value = estimated ? text.around(this._day(last), this._time(last)) : this._dateTime(last);
+      }
       add(estimated ? text.end_estimated : text.end, value);
     }
 
@@ -377,17 +393,20 @@ class HydroPannesCard extends HTMLElement {
     return rows.length ? `<div class="rows">${rows.join("")}</div>` : "";
   }
 
-  _planned(text, entities) {
+  _planned(text, entities, info) {
     const planned = this._state(entities, "intervention_planifiee");
     if (!planned || planned.state !== "on") return "";
     const window = (item) => {
       const start = item.debut && this._dateTime(item.debut);
-      const sameDay =
-        item.debut && item.fin && new Date(item.debut).toDateString() === new Date(item.fin).toDateString();
-      const end = item.fin && (sameDay ? this._time(item.fin) : this._dateTime(item.fin));
+      const oneDay = item.debut && item.fin && sameDay(item.debut, item.fin);
+      const end = item.fin && (oneDay ? this._time(item.fin) : this._dateTime(item.fin));
       return [start, end].filter(Boolean).join(" – ");
     };
-    const attrs = planned.attributes;
+    const attrs = { ...planned.attributes };
+    // Same rounding as the expected restoration above, once the end is an estimate.
+    if (info && info.state === "interruption_planifiee_en_cours" && attrs.fin) {
+      attrs.fin = roundUp(attrs.fin, 5);
+    }
     const lines = [`<div class="value">${escape(window(attrs))}</div>`];
     if (attrs.fin_au_plus_tard) {
       lines.push(
