@@ -31,23 +31,38 @@ jobs:
           fetch-depth: 0
 
       - name: Validate version
+        id: validate
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "❌ Format de version invalide: '$VERSION' (attendu: X.Y.Z)"
             exit 1
           fi
-          if git rev-parse "v$VERSION" >/dev/null 2>&1; then
-            echo "❌ Le tag v$VERSION existe déjà"
-            exit 1
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            # Tag sans release publiée : une exécution précédente a échoué en chemin, on reprend à partir du tag.
+            if DRAFT=$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>&1); then
+              if [[ "$DRAFT" != "true" ]]; then
+                echo "❌ La release v$VERSION existe déjà"
+                exit 1
+              fi
+            elif [[ "$DRAFT" != *"release not found"* ]]; then
+              echo "❌ Impossible de vérifier la release v$VERSION : $DRAFT"
+              exit 1
+            fi
+            echo "reprise=true" >> "$GITHUB_OUTPUT"
+            echo "♻️ Le tag v$VERSION existe sans release publiée, reprise"
           fi
           echo "✅ Version $VERSION valide"
 
       - name: Bump version in all files
+        if: steps.validate.outputs.reprise != 'true'
         run: |
           sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$VERSION\"/" custom_components/hydropannes/manifest.json
           sed -i "s/^version = \"[^\"]*\"/version = \"$VERSION\"/" pyproject.toml
 
       - name: Verify versions are in sync
+        if: steps.validate.outputs.reprise != 'true'
         run: |
           MANIFEST=$(python3 -c "import json; print(json.load(open('custom_components/hydropannes/manifest.json'))['version'])")
           PYPROJECT=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
@@ -58,19 +73,19 @@ jobs:
           echo "✅ Version $VERSION appliquée"
 
       - name: Commit bump and create tag
+        if: steps.validate.outputs.reprise != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add custom_components/hydropannes/manifest.json pyproject.toml
-          # Si la version était déjà à jour (re-run), ne pas créer de commit vide.
+          # Si la version était déjà à jour, ne pas créer de commit vide.
           git diff --staged --quiet || git commit -m "chore: bump version to $VERSION"
           git tag "v$VERSION"
-          git push origin HEAD "v$VERSION"
+          git push --atomic origin HEAD "v$VERSION"
 
       - name: Create release zip
-        run: |
-          cd custom_components/hydropannes
-          zip -r ../../hydropannes.zip .
+        # À partir du tag : à la reprise, la branche par défaut peut avoir avancé.
+        run: git archive --format=zip -o hydropannes.zip "v$VERSION:custom_components/hydropannes"
 
       - name: Generate release notes (PR + commits directs)
         env:
