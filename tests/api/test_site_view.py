@@ -411,10 +411,11 @@ def test_service_problem(payload: dict[str, Any], expected: bool) -> None:
         ),
         pytest.param(
             {"etat": "N", "interruptions": [planned(dateFin=hours_from_now(-1))]},
-            False,
+            True,
             id="not_fed_with_end_past",
         ),
-        pytest.param({"etat": "N"}, False, id="not_fed_without_interruption"),
+        pytest.param({"etat": "N"}, True, id="not_fed_without_interruption"),
+        pytest.param({"etat": "A"}, False, id="fed_without_interruption"),
     ],
 )
 def test_has_ongoing_interruption(payload: dict[str, Any], expected: bool) -> None:

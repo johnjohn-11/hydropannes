@@ -503,14 +503,10 @@ class LocationState:
     def has_ongoing_interruption(self) -> bool:
         """Return True while an interruption is under way, when a caller may want to poll more often.
 
-        An interruption whose own status is under way counts whatever the root status. Otherwise the root status must be "N" with an interruption whose window in force has no end or one in the future.
+        The root status "N" is enough, even without any interruption to describe the outage: its details come in a later payload. An interruption whose own status is under way counts whatever the root status.
         """
-        if any(not i.is_notice and i.status in OUTAGE_ONGOING for i in self.interruptions):
-            return True
-        if not self.power_off:
-            return False
-        return any(
-            i.effective_end is None or i.effective_end > self.now for i in self.interruptions
+        return self.power_off or any(
+            not i.is_notice and i.status in OUTAGE_ONGOING for i in self.interruptions
         )
 
     @property
