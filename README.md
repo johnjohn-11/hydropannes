@@ -95,6 +95,7 @@ Dans une automatisation, utilisez l'état (`states()`). Le libellé traduit s'ob
 triggers:
   - trigger: state
     entity_id: binary_sensor.maison_etat_du_service
+    from: "off"
     to: "on"
 actions:
   - action: notify.mobile_app_votre_telephone

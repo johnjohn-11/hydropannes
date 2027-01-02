@@ -95,6 +95,7 @@ In automations, use the state (`states()`). The translated label comes from `sta
 triggers:
   - trigger: state
     entity_id: binary_sensor.home_service_status
+    from: "off"
     to: "on"
 actions:
   - action: notify.mobile_app_your_phone
