@@ -102,8 +102,9 @@ actions:
     data:
       title: "⚡ Panne électrique"
       message: >
-        Cause : {{ state_translated('sensor.maison_cause') }}.
-        Rétablissement estimé : {{ states('sensor.maison_date_fin') }}.
+        {% set fin = as_timestamp(states('sensor.maison_date_fin'), 0) %}
+        Cause : {{ state_translated('sensor.maison_cause') if states('sensor.maison_cause') != 'unknown' else 'inconnue' }}.
+        Rétablissement estimé : {{ fin | timestamp_custom('%H:%M') if fin else 'en évaluation' }}.
 ```
 
 </details>
