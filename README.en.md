@@ -94,9 +94,17 @@ In automations, use the state (`states()`). The translated label comes from `sta
 ```yaml
 triggers:
   - trigger: state
-    entity_id: binary_sensor.home_service_status
-    from: "off"
-    to: "on"
+    entity_id: sensor.home_outage_info
+    to:
+      - panne_en_cours
+      - panne_majeure
+      - reprise_graduelle
+    not_from:
+      - panne_en_cours
+      - panne_majeure
+      - reprise_graduelle
+      - unknown
+      - unavailable
 actions:
   - action: notify.mobile_app_your_phone
     data:

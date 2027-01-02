@@ -94,9 +94,17 @@ Dans une automatisation, utilisez l'état (`states()`). Le libellé traduit s'ob
 ```yaml
 triggers:
   - trigger: state
-    entity_id: binary_sensor.maison_etat_du_service
-    from: "off"
-    to: "on"
+    entity_id: sensor.maison_info_pannes
+    to:
+      - panne_en_cours
+      - panne_majeure
+      - reprise_graduelle
+    not_from:
+      - panne_en_cours
+      - panne_majeure
+      - reprise_graduelle
+      - unknown
+      - unavailable
 actions:
   - action: notify.mobile_app_votre_telephone
     data:
