@@ -202,9 +202,9 @@ variables:
       {%- if etat == 'service_retabli' -%}
         {%- set lignes = lignes + ['🕐 Rétabli à : ' ~ (heure('fin') or now().strftime('%Y-%m-%d %H:%M'))] -%}
         {%- if details.get('duree') -%}
-          {%- set s = states(details.duree) | float(0) * (3600 if state_attr(details.duree, 'unit_of_measurement') == 'h' else 60 if state_attr(details.duree, 'unit_of_measurement') == 'min' else 1) -%}
+          {%- set s = (states(details.duree) | float(0) * (3600 if state_attr(details.duree, 'unit_of_measurement') == 'h' else 60 if state_attr(details.duree, 'unit_of_measurement') == 'min' else 1)) | round | int -%}
           {%- set tm = (s / 60) | round | int -%}
-          {%- set lignes = lignes + ['⏱️ Durée : ' ~ ((tm // 60 ~ 'h ') if tm >= 60 else '') ~ tm % 60 ~ 'min'] -%}
+          {%- set lignes = lignes + ['⏱️ Durée : ' ~ (s ~ ' s' if s < 60 else ((tm // 60 ~ 'h ') if tm >= 60 else '') ~ tm % 60 ~ 'min')] -%}
         {%- endif -%}
         {%- if precedent_connu and not en_panne_avant -%}{%- set lignes = lignes + ['ℹ️ Panne terminée avant le premier relevé'] -%}{%- endif -%}
       {%- elif heure('fin') -%}

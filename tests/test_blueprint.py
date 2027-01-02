@@ -20,7 +20,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.hydropannes.api.const import API_URL
 from custom_components.hydropannes.const import CONF_LIEU_CONSO, DOMAIN
 
-from .conftest import hours_from_now, make_interruption, make_payload
+from .conftest import hours_from_now, iso, make_interruption, make_payload
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant, ServiceCall
@@ -202,3 +202,15 @@ async def test_moved_planned_interruption_is_notified_once(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert icons(calls) == expected
+
+
+@pytest.mark.parametrize(("seconds", "expected"), [(10, "10 s"), (60, "1min"), (5400, "1h 30min")])
+async def test_restoration_gives_the_duration(
+    hass: HomeAssistant, aioclient_mock, freezer, seconds, expected
+) -> None:
+    end = dt_util.utcnow()
+    began = iso(end - timedelta(seconds=seconds))
+    over = make_interruption(etat="T", dateDebut=began, dateFin=iso(end))
+    entry, calls = await start(hass, aioclient_mock, outage())
+    await poll(hass, aioclient_mock, freezer, entry, make_payload(etat="A", interruptions=[over]))
+    assert f"⏱️ Durée : {expected}" in calls[0].data["message"].splitlines()
