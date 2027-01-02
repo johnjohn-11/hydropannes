@@ -505,6 +505,17 @@ def test_elapsed_stops_at_the_end() -> None:
     assert intr.elapsed() == timedelta(hours=1, minutes=30)
 
 
+@pytest.mark.parametrize("end", [pytest.param(1, id="ahead"), pytest.param(-1, id="past")])
+def test_elapsed_runs_to_now_while_under_way_with_an_end(end: int) -> None:
+    now = datetime.now(UTC)
+    intr = read(
+        dateDebut=(now - timedelta(hours=2)).isoformat(),
+        dateFin=(now + timedelta(hours=end)).isoformat(),
+        etat="C",
+    )
+    assert intr.elapsed(now) == timedelta(hours=2)
+
+
 def test_elapsed_is_never_negative() -> None:
     intr = read(dateDebut="2026-01-15T08:00:00-05:00", dateFin="2026-01-15T07:00:00-05:00")
     assert intr.elapsed() == timedelta(0)
