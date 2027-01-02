@@ -122,17 +122,26 @@ actions:
 
 ```yaml
 triggers:
-  - trigger: calendar
-    event: start
-    offset: "-12:00:00"
-    entity_id: calendar.home_planned_interruptions
+  - trigger: time
+    at: "20:00:00"
 actions:
-  - action: notify.mobile_app_your_phone
+  - action: calendar.get_events
+    target:
+      entity_id: calendar.home_planned_interruptions
     data:
-      title: "📅 Planned interruption tomorrow"
-      message: >
-        From {{ as_timestamp(trigger.calendar_event.start) | timestamp_custom('%H:%M') }}
-        to {{ as_timestamp(trigger.calendar_event.end) | timestamp_custom('%H:%M') }}.
+      start_date_time: "{{ today_at() + timedelta(days=1) }}"
+      end_date_time: "{{ today_at() + timedelta(days=2) }}"
+    response_variable: agenda
+  - repeat:
+      # Leaves out an interruption that starts before tomorrow and is not over yet.
+      for_each: "{{ agenda['calendar.home_planned_interruptions'].events | selectattr('start', 'ge', (now() + timedelta(days=1)).strftime('%Y-%m-%d')) | list }}"
+      sequence:
+        - action: notify.mobile_app_your_phone
+          data:
+            title: "📅 Planned interruption tomorrow"
+            message: >
+              From {{ as_timestamp(repeat.item.start) | timestamp_custom('%H:%M') }}
+              to {{ as_timestamp(repeat.item.end) | timestamp_custom('%H:%M') }}.
 ```
 
 </details>
